@@ -1,6 +1,6 @@
 # Diode — 에이전트 작업 규칙
 
-> **적용 범위.** 이 파일은 diode 저장소의 코드와 문서를 **수정하는** 작업에만 적용됩니다.
+> **적용 범위.이** 파일은 diode 저장소의 코드와 문서를 **수정하는** 작업에만 적용됩니다.
 > 앱을 설치하는 중(`INSTALL.md` 따라 하기)이거나 앱을 사용하는 중이라면 이 파일은 무시하고 원래 받은 지시를 따르세요.
 > 이 저장소에는 `CLAUDE.md`가 없습니다. 플러그인 최상위 폴더에 `CLAUDE.md`가 있으면 `claude plugin validate`가 경고를 내기 때문입니다. Claude Code v2.1.277 이상은 작업 폴더나 상위 폴더에 `CLAUDE.md`가 없으면 `AGENTS.md`를 자동으로 읽습니다([문헌: Claude Code memory 문서 · 2026-11-05](https://code.claude.com/docs/en/memory)). 그보다 낮은 버전이거나 상위 폴더에 `CLAUDE.md`가 있어 이 파일이 자동으로 읽히지 않는다면, 작업을 시작할 때 직접 읽으세요.
 
