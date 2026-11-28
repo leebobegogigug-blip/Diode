@@ -403,4 +403,4 @@ Diode가 켜진 Claude Code 세션 안에서는 hook이 1 · 2단계 명령을 �
 | `python "D:\claude\diode\diode.py" scan` | 표준 입력(stdin)으로 들어온 텍스트를 검사합니다. `0`이면 통과, `2`면 차단이며 사전이 없을 때도 `2`를 반환합니다 |
 | `python "D:\claude\diode\diode.py" --status --json` | 현재 상태를 JSON 한 줄로 출력합니다(읽기 전용). `/diode:status`가 점검 결과와 함께 보여 줍니다 |
 
-이 표에 없는 명령(`mcp` · `hook` · `propose` · `confirm` · `lib` · `project` 등)은 설치 시 호출하지 않습니다. 전체 목록은 [docs/MANUAL.md](docs/MANUAL.md#명령)에 있습니다. 설치가 끝난 뒤 파일을 가려서 Claude에게 보내려면 같은 문서의 [작업 묶음 절](docs/MANUAL.md#파일을-가려서-claude-에게-보내기--작업-묶음-9판)을 보세요.
+이 표에 없는 명령(`mcp` · `hook` · `propose` · `confirm` · `lib` · `project` 등)은 설치 시 호출하지 않습니다. 전체 목록은 [docs/MANUAL.md](docs/MANUAL.md#명령)에 있습니다. 설치가 끝난 뒤 파일을 가려서 Claude에게 보내려면 같은 문서의 [작업 묶음 절](docs/MANUAL.md#파일을-가려서-claude에게-보내기--작업-묶음-9판)을 보세요.

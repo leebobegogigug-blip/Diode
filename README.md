@@ -62,7 +62,7 @@ PN junction diode는 current를 한쪽으로만 흘립니다. forward bias에서
 
 파일을 통째로 보낼 때는 뼈대만 남길 수 없으니, normalize 대신 가린 뒤에 남은 것을 검사해요. 이 길을 masked round trip(갔다가 결과를 받아 되돌리는 한 바퀴)이라고 부릅니다. 사람이 project를 열어 두면, opencode가 보낼 파일에서 가릴 곳을 `⟦…⟧`로 표시해요. Diode는 그 자리에 project의 vault에서 pseudonym token을 붙입니다(같은 값은 같은 token). vault는 Windows DPAPI로 암호화해요. 가린 파일은 residual check R1–R6이 남은 dictionary term·path·숫자·token을 훑어보고, D7이 한 번 더 판정합니다. confirm window에서는 파일마다 열어 봐야 보내기가 켜지고, 통과한 bundle은 room의 `outbox`에 놓여요. Claude가 token으로 일한 결과를 `dispatch`로 돌려보내면, Diode가 vault로 진짜 값을 되돌려 opencode의 `restored/`에 둡니다.
 
-Claude가 가린 값을 맞히면(U2) 그 project를 멈추고, Claude에게는 사람이 거절했을 때와 같은 답만 보내요. 맞혔다는 신호를 주지 않기 위해서입니다. 따라 하는 순서는 [Manual](docs/MANUAL.md#파일을-가려서-claude-에게-보내기--작업-묶음-9판)에 있어요.
+Claude가 가린 값을 맞히면(U2) 그 project를 멈추고, Claude에게는 사람이 거절했을 때와 같은 답만 보내요. 맞혔다는 신호를 주지 않기 위해서입니다. 따라 하는 순서는 [Manual](docs/MANUAL.md#파일을-가려서-claude에게-보내기--작업-묶음-9판)에 있어요.
 
 이름을 가려도 문맥상 뜻이 남을 수는 있어요. brief가 너무 구체적이면 Claude가 가린 이름을 유추할 수 있고(tunneling), 여러 번 보낸 내용을 모으면 원래 그림이 드러날 수 있습니다(mosaic). 그래서 Claude의 답에 보낸 적 없는 dictionary term이 나오면 그 주제를 바로 멈추고, derived sample은 re-identification simulation으로 정한 limit 안에서만 만들어요. 물론 그렇다고 해서 re-identification이 100% 불가능하다고 증명할 수는 없습니다. 같은 PC에서 shell을 쥔 쪽 앞에서는 어떤 장치도 완벽한 벽이 아니라는 점 역시 마찬가지예요. 파일 bundle에서는 opencode가 표시를 빠뜨린 새 이름과 코드의 구조도 가려지지 않습니다.
 
