@@ -5,7 +5,7 @@
   name                     "room" · "clipboard" · "adapter"
   check() -> dict          {"ok": bool, "effort": bool, ...} — 쓸 수 있는가 · effort 를 받는가
   put(job, sealed_text, route)
-                           확정한 봉인 글 하나를 건넨다. route 는 {"model", "effort"} 두 값뿐이고
+                           승인한 봉인 글 하나를 건넨다. route 는 {"model", "effort"} 두 값뿐이고
                            봉인 글에 섞지 않는다. 원문 · 가명 표에 닿는 인자가 없다.
   get(job) -> str | None   그 job 의 답 (없으면 None)
 
@@ -15,13 +15,13 @@ room
   put_bundle(job, manifest_text, files)
        → 가린 파일 묶음 (SP-20): 방 outbox/.J-0007.tmp-<무작위>/ 에 파일들 + MANIFEST.md 를 다 쓴 뒤 os.rename 으로
          outbox/J-0007/ 에 한 번에 이름을 붙인다 (있으면 실패 · 덮어쓰지 않음 · 남은 임시 폴더는 지운다).
-         files 는 확정 창 요청의 files 칸 그대로 ([{"name": "F01.md", "type", "text"}]) — 확정 창이 보인 바이트만 쓴다.
+         files 는 승인 창 요청의 files 칸 그대로 ([{"name": "F01.md", "type", "text"}]) — 승인 창이 보인 바이트만 쓴다.
   get  → 방 inbox/<job>.md 를 읽는다. 답의 검사 (U1–U4) · 되돌리기는 부르는 쪽 (unseal) 이 한다.
          가린 묶음의 답은 inbox 로 오지 않는다 (Claude 가 dispatch 의 첨부로 돌려보낸다) — get 은 그대로다.
   [제안] 자문마다 방 설정에 model · effortLevel 을 쓰는 일 (PLAN 07) 은 여기서 하지 않는다 —
          방 설정을 바꾸면 표지의 해시와 달라져 방이 changed 가 된다. /diode:room 이 표지와 같이 다시 쓰는 길로 정한다.
 clipboard
-  확정 창 (diodelib.confirm) 이 복사한다. 여기에는 이름 · check 만 있다.
+  승인 창 (diodelib.confirm) 이 복사한다. 여기에는 이름 · check 만 있다.
 """
 
 import errno
@@ -37,7 +37,7 @@ EFFORTS = ("", "auto", "low", "medium", "high", "xhigh", "max")
 ROUTE_KEYS = frozenset(["model", "effort"])
 MAX_SEALED_BYTES = 8192          # 펼친 글 상한 (SP-02)
 MAX_ANSWER_BYTES = 524288        # 답 상한 (U4 의 ui 상한) [제안]
-# 가린 파일 묶음 (SP-20 · 확정 창 confirm.py 의 한도와 같다)
+# 가린 파일 묶음 (SP-20 · 승인 창 confirm.py 의 한도와 같다)
 MANIFEST_NAME = "MANIFEST.md"
 BUNDLE_FILE_RE = re.compile(r"^F[0-9]{2,4}\.[A-Za-z0-9]{1,8}\Z")
 BUNDLE_FILE_TYPES = ("doc", "table", "code")
@@ -131,7 +131,7 @@ class RoomTransport(object):
         _write_exclusive(os.path.join(box, job + ".md"), data)
 
     def put_bundle(self, job, manifest_text, files):
-        """확정한 가린 묶음을 방 outbox/<job>/ 에 쓴다 (파일들 + MANIFEST.md). 하나라도 틀리면 TransportError · 아무것도 남기지 않는다.
+        """승인한 가린 묶음을 방 outbox/<job>/ 에 쓴다 (파일들 + MANIFEST.md). 하나라도 틀리면 TransportError · 아무것도 남기지 않는다.
 
         임시 폴더 (outbox/.<job>.tmp-<무작위>/ · 점으로 시작해 inbox 목록에 끼지 않는다) 에 파일마다 새로 쓰고 (fsync) →
         os.rename 으로 outbox/<job>/ 에 한 번에 이름을 붙인다. 이름이 이미 있으면 (폴더 · 파일 · 링크) 실패한다 — 미리 보고,
@@ -182,7 +182,7 @@ class RoomTransport(object):
 
 
 def _bundle_entries(manifest_text, files):
-    """put_bundle 의 입력 → [(이름, 바이트)] (MANIFEST.md 가 마지막). 꼴 · 한도 (확정 창과 같다) 가 틀리면 TransportError."""
+    """put_bundle 의 입력 → [(이름, 바이트)] (MANIFEST.md 가 마지막). 꼴 · 한도 (승인 창과 같다) 가 틀리면 TransportError."""
     if not isinstance(manifest_text, str) or not manifest_text:
         raise TransportError("MANIFEST 꼴")
     try:
@@ -215,20 +215,20 @@ def _bundle_entries(manifest_text, files):
 
 
 class ClipboardTransport(object):
-    """확정 창이 복사 단추로 건넨다 (다른 작업 T10). 여기서는 계약의 이름 · check 만."""
+    """승인 창이 복사 단추로 건넨다 (다른 작업 T10). 여기서는 계약의 이름 · check 만."""
     name = "clipboard"
 
     def check(self):
         return {"ok": True, "effort": True, "copy": "confirm"}
 
     def put(self, job, sealed_text, route):
-        raise TransportError("clipboard 는 확정 창이 복사한다")
+        raise TransportError("clipboard 는 승인 창이 복사한다")
 
     def put_bundle(self, job, manifest_text, files):
         raise TransportError("가린 묶음은 방으로만 간다")
 
     def get(self, job):
-        raise TransportError("clipboard 의 답은 확정 창의 답 칸으로 받는다")
+        raise TransportError("clipboard 의 답은 승인 창의 답 칸으로 받는다")
 
 
 def get_transport(name, room_dir=None):

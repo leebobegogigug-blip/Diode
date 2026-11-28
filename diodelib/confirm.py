@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""확정 창 (D8 · SP-09) - 사람이 보낼 바이트 그대로를 보고 눌러야 나간다 (표준 라이브러리 · Python 3.8).
+"""승인 창 (D8 · SP-09) - 사람이 보낼 바이트 그대로를 보고 눌러야 나간다 (표준 라이브러리 · Python 3.8).
 
 `python diode.py confirm <요청 파일>` 이 부른다. 허브 (MCP 서버) 가 따로 된 프로세스로 띄우고, 이 프로세스는
 요청 파일을 읽어 창을 보이고, 사람의 결정을 표준 출력 한 줄 JSON 으로 돌려준다. 가명 표는 창에 오지 않는다.
@@ -46,11 +46,11 @@
   create_view()   화면 백엔드를 만드는 곳. 시험은 이 이름을 바꿔 끼워 가짜 화면으로 논리를 본다 (AL-02).
 
 지키는 것
-- 건너뛰는 길이 없다 (AL-02): 환경 변수 · 설정 · 명령줄 인자로 확정을 건너뛰지 않는다. 읽는 환경 변수는
+- 건너뛰는 길이 없다 (AL-02): 환경 변수 · 설정 · 명령줄 인자로 승인을 건너뛰지 않는다. 읽는 환경 변수는
   창을 띄울 화면이 있는지 보는 DISPLAY · WAYLAND_DISPLAY 둘뿐이다 (E-07 쪽으로만 작용한다).
 - 보내기 단추는 창이 뜬 지 SEND_DELAY_S 뒤에 켜진다 · 기본 초점은 [버리기] · Enter 로 보내지 않는다 ·
   창 닫기 (X) 와 Esc 는 버리기 · 시간이 지나면 timeout.
-- 가린 묶음은 MANIFEST 와 모든 파일을 한 번씩 글 칸에 열어 봐야 [보내기] 가 켜진다 (습관 확정 줄이기 · L-13).
+- 가린 묶음은 MANIFEST 와 모든 파일을 한 번씩 글 칸에 열어 봐야 [보내기] 가 켜진다 (습관 승인 줄이기 · L-13).
 - 요청 파일을 지우지 않고 아무 파일도 쓰지 않는다 (지우는 것은 허브). 출력 · 로그에 글을 쓰지 않는다 (AL-11).
 - 화면 문구는 한국어, 색은 works DESIGN.md 의 네이비 · 라임 · 회색뿐이다 - 빨강 없음 (W-10).
 """
@@ -119,7 +119,7 @@ PALETTE = {
 # 글꼴: DESIGN.md › 04 의 GNU Unifont 가 깔려 있으면 그것 (16px 정수배) · 없으면 고정폭 글꼴
 UNIFONT = "Unifont"
 MONO_FAMILIES = ("Consolas", "D2Coding", "DejaVu Sans Mono", "Liberation Mono")
-WINDOW_TITLE = "Diode - 확정"
+WINDOW_TITLE = "Diode - 승인"
 
 # 화면 문구 (한국어 · 이모지 없음 · DESIGN.md › 03 의 기호만)
 TEXT_IRREVERSIBLE = {"out": "보내면 되돌릴 수 없습니다", "dispatch": "넘기면 되돌릴 수 없습니다"}
@@ -187,7 +187,7 @@ def text_sha256(text):
 
 
 def bundle_sha256(manifest_text, files):
-    """가린 묶음의 다이제스트 (16진 소문자) - 확정 창 결과의 sha256 (SP-20).
+    """가린 묶음의 다이제스트 (16진 소문자) - 승인 창 결과의 sha256 (SP-20).
 
     sha256( json.dumps([MANIFEST 글, [[이름, 종류, 파일 글의 UTF-8 sha256 (16진 소문자)], ...]],
                        ensure_ascii=False, separators=(",", ":")) 의 UTF-8 ).

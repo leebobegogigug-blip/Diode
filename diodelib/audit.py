@@ -263,7 +263,7 @@ def derive_record(home, job, transforms, rows, now=None, tokens=None, table_sha2
 
     tokens (표에 나온 서로 다른 가명 토큰 수) · table_sha256 (표 글의 해시) 은 둘이 같이 있어야 하고, 있으면 기록한다.
     source_rows (사람이 알려 준 원본 표의 전체 행 수 · 정수 하나 · 값이 아니다) 는 있으면 기록한다 - 옛 기록에는 없다.
-    파일 이름은 `<job>-<순번>-derive.json` - 보낸 것 (out) 이 아니라서 확정 목록 · job 상태에는 끼지 않는다.
+    파일 이름은 `<job>-<순번>-derive.json` - 보낸 것 (out) 이 아니라서 승인 목록 · job 상태에는 끼지 않는다.
     """
     if not isinstance(job, str) or not JOB_RE.match(job):
         raise AuditError("job 꼴")
@@ -384,7 +384,7 @@ def _records(home, suffixes):
 
 
 def confirmed_hashes(home):
-    """사람이 확정해 보낸 글 (direction out · decision sent) 의 sha256 집합.
+    """사람이 승인해 보낸 글 (direction out · decision sent) 의 sha256 집합.
 
     hook._confirmed_hashes 와 같은 뜻 · 같은 결과 (audit 아래 모든 달 폴더의 *-out.json · format 1 ·
     sha256 이 글자열인 것). 방 프로필이 outbox 읽기를 허락할 때 쓴다 (AL-13).

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""derive 초안 (plan · ui + sample) 이 propose -> 허브 (D1-D7) -> 확정 창 (D8) -> outbox 로 가는 길 (SP-18 · SP-09).
+"""derive 초안 (plan · ui + sample) 이 propose -> 허브 (D1-D7) -> 승인 창 (D8) -> outbox 로 가는 길 (SP-18 · SP-09).
 
-가짜는 확정 창 (프로세스 안에서 함수를 바꿔 끼움 - AL-02 방식 · 실행 코드에는 우회가 없다) 과 일꾼 · 터미널 확인뿐이다.
+가짜는 승인 창 (프로세스 안에서 함수를 바꿔 끼움 - AL-02 방식 · 실행 코드에는 우회가 없다) 과 일꾼 · 터미널 확인뿐이다.
 D7 은 진짜 judge (설정이 없으면 막음) 와 가짜 판정을 둘 다 쓴다. 모든 자료는 지어낸 것이다.
 """
 
@@ -46,7 +46,7 @@ class FakeWorker(object):
 
 
 class FakeConfirm(object):
-    """확정 창 대신. 창이 받는 요청 파일 그대로 (JSON 으로 풀었다 읽음) 읽어 창의 논리 (ConfirmSession) 로 결정한다."""
+    """승인 창 대신. 창이 받는 요청 파일 그대로 (JSON 으로 풀었다 읽음) 읽어 창의 논리 (ConfirmSession) 로 결정한다."""
 
     def __init__(self, decision="send", wrong_sha=False):
         self.decision, self.wrong_sha = decision, wrong_sha
@@ -178,7 +178,7 @@ class FullRoad(Base):
         self.assertEqual((rec["text"], rec["sha256"], rec["bytes"]), (sent, sha_of(sent), len(sent.encode("utf-8"))))
         self.assertEqual(rec["sample"], {"transforms": TRANSFORMS, "columns": 3, "rows": 50})
         self.assertIn(rec["sha256"], audit.confirmed_hashes(self.home))
-        # inbox 도 확정된 글로 내준다 (확정 기록이 있으니까)
+        # inbox 도 승인된 글로 내준다 (승인 기록이 있으니까)
         self.assertEqual(self.h.call("inbox", {"job": JOB}), {"reports": [{"job": JOB, "text": sent}]})
 
     def test_ui_kind_goes_too(self):

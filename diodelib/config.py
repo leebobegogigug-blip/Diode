@@ -2,7 +2,7 @@
 """데이터 폴더의 사전 · 설정을 읽고 쓴다 (SP-15 · W-06 · 표준 라이브러리 · Python 3.8).
 
 - 사전 `dictionary.json` {"format": 1, "words": [...]} · 설정 `config.json` {"format": 1, "policy": {...}, ...}.
-- 쓰기는 사람이 확정한 창 (policy_window) 만 부른다 (AL-12) — Claude 가 설정을 바꾸는 길은 없다.
+- 쓰기는 사람이 승인한 창 (policy_window) 만 부른다 (AL-12) — Claude 가 설정을 바꾸는 길은 없다.
   훅은 데이터 폴더를 가리키는 파일 도구 · 셸 명령을 막는다 (hook.py).
 - 쓰기는 원자적 (임시 파일 → fsync → 바꿔치기). 깨진 파일은 `.broken` 으로 옮기고 새로 쓴다.
   더 새 format 이면 읽기만 하고 쓰지 않는다 (ConfigError).
@@ -288,7 +288,7 @@ def validate_state(state):
 
 
 def apply_state(home, state):
-    """검증하고 사전 · 설정을 원자적으로 쓴다 → (개수 dict, 경고 코드). 사람이 확정한 창만 부른다 (AL-12)."""
+    """검증하고 사전 · 설정을 원자적으로 쓴다 → (개수 dict, 경고 코드). 사람이 승인한 창만 부른다 (AL-12)."""
     clean, warn = validate_state(state)
     try:
         cfg = read_config(home)

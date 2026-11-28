@@ -63,7 +63,7 @@ MAX_HIDDEN_SHOWN = 4                # 상태 줄에 적는 보이지 않는 글�
 MAX_LINES_SHOWN = 5                 # 상태 줄에 적는 틀린 줄 번호의 수 (나머지는 "외 N곳")
 
 PALETTE = confirm.PALETTE           # works DESIGN.md › 02 - 네이비 · 라임 · 무채색뿐 (빨강 없음)
-WindowUnavailable = confirm.WindowUnavailable       # 창을 띄울 수 없다 (E-07) - 확정 창과 같은 예외
+WindowUnavailable = confirm.WindowUnavailable       # 창을 띄울 수 없다 (E-07) - 승인 창과 같은 예외
 WINDOW_TITLE = "Diode - 정책"
 
 # 칸 이름 (글 칸의 열쇠 = config 상태 dict 의 열쇠). 창에 보이는 순서.
@@ -314,7 +314,7 @@ HiddenHit = collections.namedtuple("HiddenHit", "field line code")           # c
 
 
 def hidden_hits_in(key, text):
-    """key 칸의 글에서 보이지 않는 글자 (제어 · 서식 · 영폭 공백 · 다른 빈칸 ...) 의 자리. 확정 창과 같은 판정이다."""
+    """key 칸의 글에서 보이지 않는 글자 (제어 · 서식 · 영폭 공백 · 다른 빈칸 ...) 의 자리. 승인 창과 같은 판정이다."""
     hits = []
     for n, line in enumerate(_breaks(text).split("\n"), 1):
         for ch in line:

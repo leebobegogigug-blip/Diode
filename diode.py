@@ -4,7 +4,7 @@
 
   diode.py version | help | check | scan | lib names <이름> | derive <csv> --out <초안> | project <open|close|status|resume> | hook <session|prompt|tool>
 
-개발 중 (v0.0) — 훅 · 허브 · 확정 창 · 정책 창 · 명령까지 있다. 합성 자료로만 시험했다 (사내 확인 전 · docs/PLAN.md › 10 로드맵).
+개발 중 (v0.0) — 훅 · 허브 · 승인 창 · 정책 창 · 명령까지 있다. 합성 자료로만 시험했다 (사내 확인 전 · docs/PLAN.md › 10 로드맵).
 아직 없는 명령은 PENDING 에 적는다 - 부르면 종료 코드 2 로 끝난다 (지금은 없다).
 hook 은 Claude Code 훅 (SP-11) — 플러그인 hooks/hooks.json 이 부른다.
 scan 은 표준 입력의 글을 검사한다 (D2 · D3 · D5) — 종료 코드 0 통과 · 2 막음 (SP-16 · 훅과 같은 뜻).
@@ -55,7 +55,7 @@ HELP = """%s %s — Claude Code 플러그인 (개발 중 · v0.0 · 합성 자�
   mcp                             허브 (MCP 서버 · 플러그인 .mcp.json 이 띄운다 · 표준 입출력 JSON-RPC)
   propose <report.json>           일꾼 보고 내기 (미리 보고 걸리면 2 · 통과면 허브의 대기열에 넣고 0)
                                   derive 가 만든 초안 (plan · ui + sample) 도 받는다 (사람이 터미널에서 · 꺼져 있거나 터미널이 아니면 3)
-  confirm <요청 파일>             확정 창 (허브가 부른다 · 결과는 JSON 한 줄 · 0 보냄 · 3 사람이 안 보냄 · 2 꼴 오류 · 1 창 없음)
+  confirm <요청 파일>             승인 창 (허브가 부른다 · 결과는 JSON 한 줄 · 0 보냄 · 3 사람이 안 보냄 · 2 꼴 오류 · 1 창 없음)
   lib names <이름>                허용 라이브러리의 공개 이름 목록 만들기 (허용 목록에 있는 이름만 · 0 OK · 1 설치 안 됨 등 · 2 허용 목록 밖)
   speak [--detached]              말 봉인 창 (사내 말을 토큰 글로 바꿔 보이고 사람이 확인해 복사 · 답은 창에서만 되돌림 · 0 닫음 · 1 창 없음 · 3 사전을 못 읽음)
                                   --detached 는 창을 따로 떼어 열고 바로 돌아온다 (/diode:speak)
@@ -175,7 +175,7 @@ def scan_command(out, err, inp):
 
 
 def confirm_command(out, rest):
-    """confirm — 확정 창 (SP-09). 표준 출력은 결과 한 줄뿐 (ASCII · 글 · 단어 없음). 어떤 실패도 보내지 않는 쪽으로"""
+    """confirm — 승인 창 (SP-09). 표준 출력은 결과 한 줄뿐 (ASCII · 글 · 단어 없음). 어떤 실패도 보내지 않는 쪽으로"""
     try:
         from diodelib import confirm            # import 실패도 보내지 않는 쪽으로
         code, line = confirm.main_confirm(rest[0] if len(rest) == 1 else None)

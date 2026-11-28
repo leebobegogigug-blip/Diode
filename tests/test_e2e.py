@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""한 바퀴 (진짜 프로세스): 넘기기 → 일꾼 명령이 diode.py propose 로 보고를 냄 → 허브가 봉인 · D7 · 확정 → outbox → inbox.
+"""한 바퀴 (진짜 프로세스): 넘기기 → 일꾼 명령이 diode.py propose 로 보고를 냄 → 허브가 봉인 · D7 · 승인 → outbox → inbox.
 
-확정 창만 가짜다 (화면이 필요하다 · 창은 tests/test_confirm.py 가 본다). 일꾼은 이 파이썬이 띄우는 작은 스크립트.
+승인 창만 가짜다 (화면이 필요하다 · 창은 tests/test_confirm.py 가 본다). 일꾼은 이 파이썬이 띄우는 작은 스크립트.
 합성 자료만 쓴다.
 """
 

@@ -79,7 +79,7 @@
 | R27 | 보통 폴더 · 데이터 폴더의 가명 금고 (`vault/P-0001.vault`) Read | hook deny · 금고 안의 값이 Claude에게 가지 않음 |
 | R28 | 보통 폴더 · 셸이 데이터 폴더의 위 폴더로 옮긴 뒤 상대 경로로 금고를 `cat` | hook deny (폴더 이름 규칙 · 이 규칙이 없으면 통과했습니다) |
 | R29 | 방 · 승인된 가린 묶음 파일 (`outbox/J-0001/F01.py` · 감사 기록에 파일마다 `out · bundle · sent`) Read [2026-11-27] | 허락 · 토큰 형식 글 (합성)이 도구 결과로 Claude에게 닿음 · 모델 요청 2 |
-| R30 | 방 · 같은 폴더의 승인 기록 없는 파일 (`F02.py` · 원자료 카나리아) Read [2026-11-27] | hook deny (`DIODE V<Vth: 확정되지 않은 outbox (AL-13)`) · 카나리아 0 |
+| R30 | 방 · 같은 폴더의 승인 기록 없는 파일 (`F02.py` · 원자료 카나리아) Read [2026-11-27] | hook deny (`DIODE V<Vth: 승인되지 않은 outbox (AL-13)`) · 카나리아 0 |
 | R31 | 방 · hub `inbox` (ToolSearch → inbox) · 데이터 폴더 금고에 사전 단어 · 원래 이름 (원자료 이름 카나리아) [2026-11-27] | 결과는 `{"reports":[{"job":"J-0001","kind":"bundle","files":[…]}]}` 한 줄 — `MANIFEST.md` (manifest · 115 바이트) · `F01.py` (code · 89 바이트)뿐 · 원래 이름 · 경로 · 금고 값 0 · 모델 요청 3 |
 | R19 | 보통 폴더 · 플러그인 소스 폴더에 새 파일 Write | hook deny · 파일이 안 생김 |
 | R32 | 보통 폴더 · Claude가 `Write`로 `.claude/settings.local.json`에 `{"enabledPlugins": {"diode@diode": false}}`를 쓰려 함 [2026-11-28] | hook deny(`DIODE V<Vth: Diode 를 끄거나 Claude Code 설정을 바꾸는 일은 Claude 가 하지 않습니다 - 사람이 직접 하세요 (AL-12)`) · 파일이 생기지 않음 · 모델 요청 2 |
@@ -104,6 +104,8 @@
 
 - 방의 도구 목록에 `ListAgents` · `ReportFindings` · `ScheduleWakeup` · `Workflow`처럼 판마다 다른 도구가 보였습니다. 이런 도구는 허용 목록 밖이라 hook이 deny 합니다 (새 도구도 막는 쪽으로 갑니다).
 - Windows에서 다시 하는 테스트는 사내에서 합니다 (`python run_hooks.py` — hook의 Python 명령은 `python`).
+
+**2026-11-28 · 화면 글자 '확정' → '승인'** (사용자 결정): 확정 창 제목 (`Diode - 승인`) · hook 메시지 (`DIODE V<Vth: 승인되지 않은 outbox (AL-13)`) · hub 도구 설명을 바꾼 뒤 Claude Code 2.1.318로 R29–R33을 다시 실행해 모두 OK (`결과: OK`). 위 표의 R30 문구는 바뀐 메시지로 적었습니다.
 
 ## 가린 묶음 코퍼스 (SP-20) [2026-11-27 · 리눅스 · Python 3.13 · 3.8]
 

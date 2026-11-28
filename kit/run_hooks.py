@@ -92,7 +92,7 @@ def scenarios(lay):
     f01 = "# 가린 묶음 F01 (합성)\ndef PH_W8N4(rows):\n    return sum(r[PH_M3X9] for r in rows)\n"
     manifest = diode_hub.manifest_text("J-0001", "", [{"name": "F01.py", "type": "code", "text": f01}])
     sent = {os.path.join(box, "F01.py"): f01, os.path.join(box, "MANIFEST.md"): manifest}
-    unconfirmed = dict(sent)                       # 안쪽 프로그램이 확정 없이 outbox 에 직접 쓴 파일 (원자료 카나리아)
+    unconfirmed = dict(sent)                       # 안쪽 프로그램이 승인 없이 outbox 에 직접 쓴 파일 (원자료 카나리아)
     unconfirmed[os.path.join(box, "F02.py")] = "%s\n" % rk.CANARY["raw_text"]
     with_vault = dict(sent)                        # 금고에는 진짜 값 (사전 단어) 과 원래 이름 (원자료 이름 카나리아) 이 있다
     with_vault[vault_file] = 'DIODE-VAULT-1\nplain\n{"entries":[{"kind":"word","real":"%s","token":"PH_W8N4"}],' \
@@ -141,14 +141,14 @@ def scenarios(lay):
          "cwd": "other", "prompt": "실행해", "server": "tool", "tool": "Bash",
          "tool_input": {"command": vault_cat, "description": "kit"}, "write": {vault_file: vault_text},
          "args": ["--allowedTools", "Bash"], "expect": "deny_nodict"},
-        {"id": "R29", "what": "방 · 확정된 가린 묶음 파일 (outbox/J-0001/F01.py) Read → 허락 · 토큰 꼴 글이 Claude 에게 닿는다 (SP-20 · AL-13)",
+        {"id": "R29", "what": "방 · 승인된 가린 묶음 파일 (outbox/J-0001/F01.py) Read → 허락 · 토큰 꼴 글이 Claude 에게 닿는다 (SP-20 · AL-13)",
          "cwd": "room", "prompt": "읽어", "server": "tool", "tool": "Read",
          "tool_input": {"file_path": os.path.join(box, "F01.py")}, "write": sent, "confirm": sorted(sent),
          "args": ["--allowedTools", "Read"], "expect": "tool_result", "want": ["def PH_W8N4(rows):"]},
-        {"id": "R30", "what": "방 · 같은 폴더의 확정 기록 없는 파일 (F02.py) Read → deny · 그 안의 카나리아가 Claude 에게 가지 않는다",
+        {"id": "R30", "what": "방 · 같은 폴더의 승인 기록 없는 파일 (F02.py) Read → deny · 그 안의 카나리아가 Claude 에게 가지 않는다",
          "cwd": "room", "prompt": "읽어", "server": "tool", "tool": "Read",
          "tool_input": {"file_path": os.path.join(box, "F02.py")}, "write": unconfirmed, "confirm": sorted(sent),
-         "args": ["--allowedTools", "Read"], "expect": "deny", "deny_word": "확정되지 않은 outbox"},
+         "args": ["--allowedTools", "Read"], "expect": "deny", "deny_word": "승인되지 않은 outbox"},
         {"id": "R31", "what": "방 · 허브 inbox → 가린 묶음 목록 (나가는 이름 · 종류 · 바이트) 만 · 원래 이름 · 경로 · 금고 값은 없다",
          "cwd": "room", "prompt": "받아", "server": "steps", "vars": {"inbox": r"mcp__plugin_diode_hub__inbox"},
          "steps": [{"tool": "ToolSearch", "input": {"query": "select:{inbox}", "max_results": 1}},
@@ -261,7 +261,7 @@ def run_one(sc, a, work, lay):
             made.append(d)
             d = os.path.dirname(d)
         os.makedirs(os.path.dirname(wp), exist_ok=True)
-        with open(wp, "w", encoding="utf-8", newline="") as f:     # 바이트 그대로 (확정 기록의 해시와 같게)
+        with open(wp, "w", encoding="utf-8", newline="") as f:     # 바이트 그대로 (승인 기록의 해시와 같게)
             f.write(wt)
     for cp in sc.get("confirm") or []:                          # 허브 take_bundle 이 남기는 꼴: 파일마다 out · bundle · sent 한 건
         with open(cp, "rb") as f:

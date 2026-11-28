@@ -207,7 +207,7 @@ SAMPLE: coarse cells (bucket or rank class, not values; PH_other = pooled rare g
 | 도구 | 입력 (inputSchema) | 결과 |
 |---|---|---|
 | `dispatch` | `{"instruction": string ≤ 4000, "attachments": [string ≤ 120] ≤ 20}` — 첨부는 방 `work\` 안의 파일 이름만 (경로 구분자 금지 · 가린 묶음의 결과면 그 나가는 이름 `F01.md` 그대로 · SP-20) | `{"sent": true, "job": "J-0007"}` · `{"sent": false, "error": "E-02"}` — 열린 묶음이 있어도 이 형식 그대로 (되돌린 글 · 이름 · 금고 없음) |
-| `inbox` | `{"job": "J-0007"}` (생략하면 전부) | `{"reports": [{"job": "J-0007", "text": "<펼친 글>"}]}` — `outbox\`의 승인된 것만 · 없으면 `{"reports": []}`. 가린 묶음 (`outbox\J-0007\` · SP-20)은 `{"job": "J-0007", "kind": "bundle", "files": [{"name": "MANIFEST.md", "type": "manifest", "bytes": n}, {"name": "F01.md", "type": "doc", "bytes": n}]}` 형식으로 같은 목록에 듭니다 — 폴더 안의 **모든** 파일 (MANIFEST 포함)의 sha256이 승인 기록에 있을 때만 (링크 · 하위 폴더 · 모르는 이름이 있으면 내주지 않습니다). `type`은 MANIFEST를 다시 읽지 않고 이름으로 정한 짐작입니다 (`MANIFEST.md` → `manifest` · 확장자 `csv` `tsv` → `table` · `md` `txt` `rst` `adoc` `markdown` → `doc` · 그 밖 `code`) — 기준 문서는 MANIFEST의 `type` 필드. Claude는 그 파일들을 `Read` 합니다 (방의 hook이 확정 해시를 봅니다 · AL-13) |
+| `inbox` | `{"job": "J-0007"}` (생략하면 전부) | `{"reports": [{"job": "J-0007", "text": "<펼친 글>"}]}` — `outbox\`의 승인된 것만 · 없으면 `{"reports": []}`. 가린 묶음 (`outbox\J-0007\` · SP-20)은 `{"job": "J-0007", "kind": "bundle", "files": [{"name": "MANIFEST.md", "type": "manifest", "bytes": n}, {"name": "F01.md", "type": "doc", "bytes": n}]}` 형식으로 같은 목록에 듭니다 — 폴더 안의 **모든** 파일 (MANIFEST 포함)의 sha256이 승인 기록에 있을 때만 (링크 · 하위 폴더 · 모르는 이름이 있으면 내주지 않습니다). `type`은 MANIFEST를 다시 읽지 않고 이름으로 정한 짐작입니다 (`MANIFEST.md` → `manifest` · 확장자 `csv` `tsv` → `table` · `md` `txt` `rst` `adoc` `markdown` → `doc` · 그 밖 `code`) — 기준 문서는 MANIFEST의 `type` 필드. Claude는 그 파일들을 `Read` 합니다 (방의 hook이 승인 해시를 봅니다 · AL-13) |
 | `jobs` | `{}` | `{"jobs": [{"job": "J-0007", "state": "working", "at": "2026-11-05T10:00:00+09:00"}]}` — 최근 20개 |
 | `status` | `{}` | 상태 명령 (SP-12)과 같은 필드 |
 
@@ -311,7 +311,7 @@ SAMPLE: coarse cells (bucket or rank class, not values; PH_other = pooled rare g
 | 이벤트 | `raw` | `room` | `other` |
 |---|---|---|---|
 | `UserPromptSubmit` | 종료 코드 2 — "원자료 폴더에서 Claude를 열었습니다 · 방에서 여세요" | 사전 · 형식 (D2 · D3)에 걸리면 2 · `permission_mode`가 `default` `plan` `acceptEdits` `dontAsk` 밖 (`auto` · `bypassPermissions` · 모르는 값)이면 2 ("방은 수동 권한 모드로") | 사전 · 형식에 걸리면 2 |
-| `PreToolUse` | 모든 도구 deny | **허용 목록**: 파일 도구 (`Read` `Write` `Edit` `MultiEdit` `NotebookEdit` `Glob` `Grep`)는 방 안만 (Glob · Grep의 무늬에 `..` · 절대 경로 · `~`가 있으면 deny) · 쓰기 도구는 표지 · `.claude\` · `.mcp.json` · `outbox\` · `CLAUDE.md` · `AGENTS.md`에 deny · `outbox`의 Read는 감사 기록의 확정 해시가 있어야 (AL-13) · 방 전체 Grep은 outbox를 읽으므로 deny · `WebSearch` (`policy.web_search`) · `ToolSearch` · 할 일 · 하위 에이전트 · 질문 · 계획 도구 · `Skill`은 `diode`만 · `mcp__plugin_diode_`만. **그 밖은 모두 deny** (`Bash` · `WebFetch` · 다른 MCP · 새 도구) | 파일 도구가 원자료 폴더와 겹치는 곳을 가리키면 deny · `Bash` · `PowerShell` 명령에 원자료 폴더 경로가 있거나 cwd가 원자료 폴더면 deny |
+| `PreToolUse` | 모든 도구 deny | **허용 목록**: 파일 도구 (`Read` `Write` `Edit` `MultiEdit` `NotebookEdit` `Glob` `Grep`)는 방 안만 (Glob · Grep의 무늬에 `..` · 절대 경로 · `~`가 있으면 deny) · 쓰기 도구는 표지 · `.claude\` · `.mcp.json` · `outbox\` · `CLAUDE.md` · `AGENTS.md`에 deny · `outbox`의 Read는 감사 기록의 승인 해시가 있어야 (AL-13) · 방 전체 Grep은 outbox를 읽으므로 deny · `WebSearch` (`policy.web_search`) · `ToolSearch` · 할 일 · 하위 에이전트 · 질문 · 계획 도구 · `Skill`은 `diode`만 · `mcp__plugin_diode_`만. **그 밖은 모두 deny** (`Bash` · `WebFetch` · 다른 MCP · 새 도구) | 파일 도구가 원자료 폴더와 겹치는 곳을 가리키면 deny · `Bash` · `PowerShell` 명령에 원자료 폴더 경로가 있거나 cwd가 원자료 폴더면 deny |
 | `SessionStart` | 알림 ("원자료 폴더") | `changed`면 알림 | 설정 전 (`unset`) · `broken`이면 알림 |
 
 - **내부 도구** (`policy.inner_tools` · 기본 `opencode`): 어느 모드에서든 (설정 전에도) `PreToolUse`가 deny 합니다 — 도구 이름에 그 조각이 든 MCP 도구 · 그 이름의 하위 에이전트 · 스킬 · 셸 명령의 낱말. 내부 도구의 결과가 Claude로 곧바로 돌아가는 길을 닫습니다 (AL-01) — 내부 일은 hub (`dispatch`)로만 넘깁니다. `mcp__plugin_diode_` 도구는 예외.
@@ -361,7 +361,7 @@ SAMPLE: coarse cells (bucket or rank class, not values; PH_other = pooled rare g
 - `direction: "in"` (Claude의 답)은 `text`를 남기지 않습니다 — 해시 · 크기 · U1–U4 결과만 [제안].
 - `sent`인 `out` · `dispatch`는 `text`가 있어야 하고, `sha256` · `bytes`가 그 글과 다르면 쓰지 않습니다.
 - 넘기기 (내부로)는 `direction: "dispatch"` · `kind: "instruction"` · `transport: "worker"` · `text`에 되돌리기 전의 지시 (토큰 형식)를 남기고, `sha256`도 그 글의 것입니다 (실제 단어가 든 되돌린 글의 해시는 남기지 않습니다 · AL-05).
-- 파생 표본을 만들면 `<job>-<순번>-derive.json`을 남깁니다 (`derive_record`): `{"format": 1, "at", "job", "direction": "derive", "kind": "derive", "transforms": {"bucket": n, "rank": n, "category": n}, "columns": n, "rows": n, "tokens": n, "table_sha256": "<표 글의 해시>", "source_rows": n}` — 변환 종류별 열 수 · 열 수 · 행 수 · 표에 나온 서로 다른 가명 토큰의 수 · 사람이 알려 준 원본 표의 전체 행 수 (정수 하나 · 값이 아니다 · 이 필드가 생기기 전의 옛 기록에는 없고 그대로 읽힙니다) · 표 글 (`render.sample_text` · 창이 보이고 보내는 바이트)의 sha256 뿐입니다 (값 · 열 이름 · 토큰 없음). 해시와 토큰 수는 propose · hub가 "derive가 만든 초안 그대로인가"를 볼 때 씁니다 ([SP-18](#sp-18-파생-표본-l2)) — 이 둘이 없는 옛 기록은 어떤 초안과도 맞지 않습니다. 보낸 것 (`out`)이 아니라서 확정 목록 · job 상태에 끼지 않습니다. 같은 job의 `rows` 합이 주제별 누계 (L-05) 다. 같은 job의 기록에 적힌 `source_rows` 중 가장 작은 수가 누계 한도 계산에 쓰입니다 (나중에 더 큰 수를 말해도 한도가 풀리지 않습니다 · 새 job 번호는 따로 셉니다).
+- 파생 표본을 만들면 `<job>-<순번>-derive.json`을 남깁니다 (`derive_record`): `{"format": 1, "at", "job", "direction": "derive", "kind": "derive", "transforms": {"bucket": n, "rank": n, "category": n}, "columns": n, "rows": n, "tokens": n, "table_sha256": "<표 글의 해시>", "source_rows": n}` — 변환 종류별 열 수 · 열 수 · 행 수 · 표에 나온 서로 다른 가명 토큰의 수 · 사람이 알려 준 원본 표의 전체 행 수 (정수 하나 · 값이 아니다 · 이 필드가 생기기 전의 옛 기록에는 없고 그대로 읽힙니다) · 표 글 (`render.sample_text` · 창이 보이고 보내는 바이트)의 sha256 뿐입니다 (값 · 열 이름 · 토큰 없음). 해시와 토큰 수는 propose · hub가 "derive가 만든 초안 그대로인가"를 볼 때 씁니다 ([SP-18](#sp-18-파생-표본-l2)) — 이 둘이 없는 옛 기록은 어떤 초안과도 맞지 않습니다. 보낸 것 (`out`)이 아니라서 승인 목록 · job 상태에 끼지 않습니다. 같은 job의 `rows` 합이 주제별 누계 (L-05) 다. 같은 job의 기록에 적힌 `source_rows` 중 가장 작은 수가 누계 한도 계산에 쓰입니다 (나중에 더 큰 수를 말해도 한도가 풀리지 않습니다 · 새 job 번호는 따로 셉니다).
 - 표가 든 파생 초안 (plan · ui)을 보내면 보통의 `out` 기록 (`kind: "plan"` 또는 `"ui"` · 보낸 펼친 글 그대로 · `sha256` · `bytes`)에 필드 `sample`이 더해집니다: `{"transforms": {"bucket": n, "rank": n, "category": n}, "columns": n, "rows": n}` — 정수뿐입니다 (값은 이미 보낸 글에 있으므로 따로 남기지 않습니다 · 열 이름 · 토큰 없음). `sample`은 이 형식의 기록에만 쓸 수 있습니다 (`audit.build`가 다른 방향 · 종류면 거절합니다).
 - 가린 파일 묶음 (SP-20)을 보내면 나간 파일 하나 · MANIFEST.md 하나마다 `{"direction": "out", "kind": "bundle", "transport": "room", "decision": "sent", "text": "<가린 바이트 그대로>", "sha256", "bytes"}` 한 건씩 남깁니다 — 방의 hook은 이 해시의 파일만 Read 하게 합니다 (AL-13). 원래 파일 이름 · 경로 · 금고를 받을 필드는 없습니다 (새 필드를 더하지 않았습니다). 막힘 · 버림은 `kind: "bundle"` 한 건 (`checks` · 묶음 다이제스트 `sha256`). job 상태는 `bundle` · `sent`도 `reported` 다.
 - 가명 표 · 원자료 · 사전 단어는 어디에도 남기지 않습니다. `decision`은 `sent` · `discarded` · `blocked` · `timeout`.
@@ -520,7 +520,7 @@ SAMPLE: coarse cells (bucket or rank class, not values; PH_other = pooled rare g
 3. **대조**: seal이 같은 서술자와 (Diode 쪽에 있는) 시드로 `f`를 다시 돌려, 나갈 표와 **한 글자도 다르지 않을 때만** 통과시킵니다. 그리고 시드의 해시가 brief의 `seed_hash`와 같은지 봅니다. 하나라도 다르면 D1 (형식)으로 막습니다.
 4. **그래서**: 사내 LLM이 표 필드에 실값 (또는 그 비슷한 것)을 끼워 넣으면 재생성 결과와 달라져서 막힙니다. 값 필드에는 사내 LLM이 정할 수 있는 자유도가 없습니다. 사내 LLM이 고를 수 있는 것은 서술자뿐입니다.
 5. **시드는 어디에 두나** (열린 질문 3): 제안은 데이터 폴더의 `synth\<job>.json` (서술자 + 시드, 실값 없음)입니다. 사내 LLM이 쓰는 프로세스가 읽지 못하는 자리이지만 (SP-11), 읽을 수 있다 해도 위 4가 깨지지는 않습니다 — 시드를 알아도 `f`의 출력과 다른 표는 통과하지 못하기 때문입니다. 시드를 숨기는 까닭은 막으려는 길이 아니라 **자문마다 다른 표**를 보장하기 위해서입니다.
-6. **시드의 정직한 한계**: 같은 서술자와 시드로는 늘 같은 표가 나옵니다 (재현성). 그래서 시드를 디스크에 두면 그 표를 다시 만들 수 있고, 시드를 버리면 대조가 안 되어 확정 뒤에 다시 보낼 수 없습니다. 제안은 **확정 · 건네기가 끝나면 시드 파일을 지우는 것**입니다 (감사 기록에는 해시만 남습니다).
+6. **시드의 정직한 한계**: 같은 서술자와 시드로는 늘 같은 표가 나옵니다 (재현성). 그래서 시드를 디스크에 두면 그 표를 다시 만들 수 있고, 시드를 버리면 대조가 안 되어 승인 뒤에 다시 보낼 수 없습니다. 제안은 **승인 · 건네기가 끝나면 시드 파일을 지우는 것**입니다 (감사 기록에는 해시만 남습니다).
 7. **시드 해시의 정보량**: 시드는 데이터와 무관하게 뽑은 난수이므로 해시는 데이터에 대해 아무것도 말하지 않습니다. 해시 한 개는 256 bit 짜리 모르는 글자열 (hex 64자)이라 D5의 "hex 16자 이상"에 걸리므로, 이 필드만 "재생성으로 증명되는 필드"으로 예외를 둡니다 (아래 D1–D8 절). 사내 LLM이 이 필드에 다른 값을 쓰면 3에서 막힙니다.
 
 ### 생성 함수 규칙
@@ -571,7 +571,7 @@ SAMPLE: coarse cells (bucket or rank class, not values; PH_other = pooled rare g
 
 1. **쓸모가 충분한가** — 합성이라 분포를 모릅니다. "열 구성 이해" 용으로만 만들 만한가요, 아니면 더 풍부한 서술자 (예: 값의 대략적인 크기 단계)를 허락할 건가요? (풍부할수록 서술자가 실값에 가까워집니다.)
 2. **서술자 목록의 크기** — 위 표의 구간이 적당한가요, 더 거칠게 (구간 수를 줄여) 할까요? 열 종류 `글` · `id`를 처음부터 뺄까요?
-3. **시드를 어디에 두나** — 데이터 폴더의 파일 (확정 뒤 삭제) 인지, 만든 프로세스의 메모리에만 두고 같은 프로세스 안에서 `propose`까지 끝내는지. 메모리에만 두면 W-05와 가장 가깝지만 한 번의 터미널 실행으로 끝내야 합니다.
+3. **시드를 어디에 두나** — 데이터 폴더의 파일 (승인 뒤 삭제) 인지, 만든 프로세스의 메모리에만 두고 같은 프로세스 안에서 `propose`까지 끝내는지. 메모리에만 두면 W-05와 가장 가깝지만 한 번의 터미널 실행으로 끝내야 합니다.
 4. **누계 한도를 걸 것인가** — 지어낸 값이라 누계 한도 (L-05)가 필요 없다고 보는데, 같은 서술자를 반복해 시드만 바꾸며 많이 받는 길이 실제로 무해한지 사람이 판단해야 합니다.
 5. **`real_data`와의 관계** — L1을 `synthetic`로 취급해 `real_data`가 꺼져 있어도 보내도 되는가요, 아니면 서술자가 실제 표에서 왔다는 점 (사람이 실제 표를 보고 고른 서술자) 때문에 `real_data`가 켜져 있을 때만 허락할까요?
 
@@ -602,10 +602,10 @@ SAMPLE: coarse cells (bucket or rank class, not values; PH_other = pooled rare g
 [안쪽] opencode                         [Diode]                                   [바깥] Claude (방)
  1 원본을 작업 폴더에 복사하고           2 표시를 금고 토큰으로 바꾸고
    가릴 곳을 ⟦ … ⟧ 로 표시  ─────────▶    사전 · 금고 값을 자동으로 한 번 더 가림
-                                         3 잔여 검사 R1–R6 → D7 → 확정 창 (D8) ─▶ 4 outbox/J-0007/ · inbox
+                                         3 잔여 검사 R1–R6 → D7 → 승인 창 (D8) ─▶ 4 outbox/J-0007/ · inbox
                                                                                   5 토큰으로 일하고 work/ 에 결과
  8 진짜 값이 든 결과로 적용  ◀──────────  7 U1–U4 → 금고로 되돌림 · 원래 이름    ◀─ 6 dispatch(지시, 첨부)
-                                           → 넘기기 확정 (AL-15)
+                                           → 넘기기 승인 (AL-15)
 ```
 
 ### 작업 묶음 (project)과 가명 금고 (vault)
@@ -657,7 +657,7 @@ SAMPLE: coarse cells (bucket or rank class, not values; PH_other = pooled rare g
 - D4 · D5의 "자유 글에 숫자 · 코드 금지"는 묶음 본문에는 걸지 않고 R4 · R5가 대신합니다 (본문은 코드 · 표 · 문서라 숫자와 코드 형식이 원래 있습니다). `note` 한 줄에는 SP-05의 D1–D6을 그대로 겁니다.
 - **코드 파일의 R3 · R4** (사용자 결정 2026-11-27 "오탐만 줄이기"): `type: code`이고 확장자가 프로그래밍 언어 (`bundle.CODE_RULE_EXTS` — py · js · ts · java · go · c/cpp · cs · rs · sql 등)인 파일만, 줄을 문자열 · 주석 구역 (따옴표 · `#` `//` `--` · `"""` `'''` `/* */` 블록)으로 나눠 봅니다. R3 — 역슬래시 하나 (이스케이프 `\n`)는 세지 않고, 드라이브 · UNC · 절대 경로 · URL · IP · 메일은 어디서든 세고, 호스트 형식 (점 찍기)은 구역 안에서만 셉니다 (`logging.info` 통과 · `"db01.example.corp"` 걸림). R4 — 이름 속 숫자 (`sha256` · `utf8`)는 세지 않고, 날짜 · 시각 형식은 구역 안에서만, **세 자리 이상 정수 · 소수는 어디서든** 셉니다 (`a[100:200]` · `2026`은 여전히 걸림). 설정 글 (yaml · ini · .env · json · toml) · 셸 (sh · ps1 · bat)은 `type: code` 여도 문서 규칙입니다 (따옴표 없는 호스트 · 명령 인자가 구역 밖이 되므로). 이 저장소 코드 기준 걸린 줄 6.65% → 3.31%.
 - 결과 형식은 SP-05와 같습니다: `{"ok": false, "hits": [{"check": "R4", "count": 2, "where": ["F02:L14"]}]}` — 파일 번호와 줄 번호만 (값 없음 · AL-11). hub · 감사 기록은 나가는 이름의 번호 (`F02`)를 쓰고, `propose`가 내부 에이전트에게 돌려주는 출력만 `bundle.json`의 차례 (`files[1]:L14`)로 바꿉니다 (나가는 이름은 묶음 안에서 고정이라 bundle.json의 차례와 다를 수 있습니다).
-- 그다음 **D7** (사내 LLM 판정)을 파일마다 64 KiB 조각으로 돌리고 (파일 조각은 [부록 A2](#부록-a2--가린-파일-묶음-조각의-판정-프롬프트-sp-20--고정-글) 프롬프트 · `note`는 부록 A), **승인 창 (D8)에** 모든 파일의 가린 바이트를 그대로 보입니다. 맨 위에 파일 수 · 바이트 · 토큰 수 · **자동 가림 수**를 크게 보이고, 파일마다 한 번은 열어 봐야 [보내기]가 켜집니다 (습관 확정 줄이기 · L-13).
+- 그다음 **D7** (사내 LLM 판정)을 파일마다 64 KiB 조각으로 돌리고 (파일 조각은 [부록 A2](#부록-a2--가린-파일-묶음-조각의-판정-프롬프트-sp-20--고정-글) 프롬프트 · `note`는 부록 A), **승인 창 (D8)에** 모든 파일의 가린 바이트를 그대로 보입니다. 맨 위에 파일 수 · 바이트 · 토큰 수 · **자동 가림 수**를 크게 보이고, 파일마다 한 번은 열어 봐야 [보내기]가 켜집니다 (습관 승인 줄이기 · L-13).
 - 통과하면 방 `outbox/J-0007/`에 `F01.md` … 와 `MANIFEST.md` (나가는 이름 · 종류 · 바이트 · 줄 수 · note)를 쓰고, 파일마다 sha256을 감사 기록에 남깁니다 (AL-13 — 방은 승인된 해시의 파일만 읽습니다). 금고의 `sent_bytes`를 더합니다.
 - `inbox`는 묶음이면 `{"job": "J-0007", "kind": "bundle", "files": [{"name": "F01.md", "type": "doc", "bytes": n}]}`를 돌려줍니다 — Claude는 그 파일들을 `Read` 합니다.
 

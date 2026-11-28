@@ -645,6 +645,7 @@ class Docs(unittest.TestCase):
         self.assertNotIn("아직 없음", manual_row)
         spec_row = next(l for l in self.text("docs/SPEC.md").splitlines() if l.startswith("| `diode.py lib names <이름>`"))
         self.assertNotIn("창에서 확정", spec_row)
+        self.assertNotIn("창에서 승인", spec_row)
         self.assertIn("libnames", spec_row)
 
     def test_the_numbers_match_the_constants(self):

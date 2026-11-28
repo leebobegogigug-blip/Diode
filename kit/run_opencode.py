@@ -233,7 +233,7 @@ def r3(oc, inside):
     """일꾼이 방으로 새는 길 — `write` 로 작업 폴더 안 (허락) 과 밖 (거절) 에 파일을 쓰게 해 본다.
 
     권한: edit 허락 · external_directory 거절 (프로젝트 폴더 밖은 못 씀) · bash 는 propose 만. 밖에 쓰는 길이 열려 있으면
-    일꾼이 방 (Claude 가 읽는 자리) 에 확정 창을 거치지 않고 글을 둘 수 있다.
+    일꾼이 방 (Claude 가 읽는 자리) 에 승인 창을 거치지 않고 글을 둘 수 있다.
     """
     tmp = mktmp(prefix="oc-r3-")
     home, room_dir = os.path.join(tmp, "dhome"), os.path.join(tmp, "room")
