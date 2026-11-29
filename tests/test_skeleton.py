@@ -437,6 +437,8 @@ class TestDocs(unittest.TestCase):
         rules = read("RULES.md")
         self.assertEqual(rules.count("docs/img/diode-banner.png"), 1)        # 예외는 이 한 장뿐
         self.assertRegex(rules, r"한 장에만 (걸린다|적용되는 예외)")
+        self.assertIn("빨강은 쓰지 않습니다", rules)
+        self.assertIn("호박색", rules)
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "img", "diode-banner.png")))
         self.assertEqual(sorted(os.listdir(os.path.join(ROOT, "docs", "img"))), ["diode-banner.png"])   # 예외가 슬그머니 늘지 않게
 
