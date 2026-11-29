@@ -1281,12 +1281,16 @@ def _is_environ(node):
     return (isinstance(node, ast.Name) and node.id == "environ") or (isinstance(node, ast.Attribute) and node.attr == "environ")
 
 
-# works tools/works_check.py 의 색 규칙 (DESIGN.md › 02): 채도가 있으면 네이비 (190-230도) 나 라임 (75-110도) 이어야 한다
+# W-10 다크 카본 계측기 색 규칙: 무채색(저채도 카본 포함) 또는 단일 호박색(35-50도)뿐 — 빨강 · 네이비 · 라임 금지
 def color_ok(r, g, b):
-    if (max(r, g, b) - min(r, g, b)) / 255 < 0.10:
+    hi, lo = max(r, g, b), min(r, g, b)
+    if (hi - lo) / 255.0 < 0.08:
         return True
-    hue = int(round(colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[0] * 360))
-    return 190 <= hue <= 230 or 75 <= hue <= 110
+    h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    hue = int(round(h * 360)) % 360
+    if v <= 0.20 and s <= 0.30 and 230 <= hue <= 285:
+        return True
+    return 35 <= hue <= 50
 
 
 class TestNoWayAround(unittest.TestCase):
@@ -1353,6 +1357,10 @@ class TestNoWayAround(unittest.TestCase):
         for name, value in confirm.PALETTE.items():
             r, g, b = (int(value[i:i + 2], 16) for i in (1, 3, 5))
             self.assertTrue(color_ok(r, g, b), name)
+            for d in (-1, 1):
+                self.assertTrue(color_ok(max(0, min(255, r + d)), g, max(0, min(255, b - d))), (name, d))
+        for bad in ((220, 38, 38), (251, 113, 133), (0, 35, 65), (106, 186, 35)):
+            self.assertFalse(color_ok(*bad), bad)
         banned = {"red", "orange", "yellow", "pink", "purple", "magenta", "brown", "crimson", "tomato", "gold", "violet",
                   "firebrick", "darkred", "salmon", "coral", "maroon"}
         for node in ast.walk(ast.parse(src)):
@@ -1433,7 +1441,7 @@ class TestRealWindow(Base):
         ranges = text.tag_ranges("token")
         shown = [text.get(str(a), str(b)) for a, b in zip(ranges[0::2], ranges[1::2])]
         self.assertEqual(shown, ["PH_K7Q2", "PH_M3X9"])
-        self.assertEqual(text.tag_cget("token", "background").lower(), confirm.PALETTE["lime"].lower())
+        self.assertEqual(text.tag_cget("token", "background").lower(), confirm.PALETTE["amber"].lower())
 
     def test_hidden_characters_are_visible_in_the_widget(self):
         self.open(text="가\u200b나\u202e다 PH_K7Q2\r\n")

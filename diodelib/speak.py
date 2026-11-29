@@ -37,7 +37,7 @@
   DISPLAY · WAYLAND_DISPLAY 둘뿐이다 (E-07 쪽으로만 작용한다). 이 모듈이 파일을 여는 곳은 없다 - 사전 · 설정은
   config.read_words / scan.policy_from_home 이 읽고, 쓰는 파일은 하나도 없다.
 - 막은 까닭 · 오류 글에는 단어 · 경로를 쓰지 않는다 - 검사 번호 · 줄 번호 · 개수 · 코드만 (AL-11).
-- Enter 로 복사하지 않는다. 화면 문구는 한국어, 색은 works DESIGN.md 의 네이비 · 라임 · 회색뿐이다 - 빨강 없음 (W-10).
+- Enter 로 복사하지 않는다. 화면 문구는 한국어, 색은 W-10 다크 카본 무채색 + 단일 호박색뿐이다 - 빨강 없음 (W-10).
 """
 
 import collections
@@ -71,7 +71,7 @@ MIN_BOX_LINES = 3                   # 화면이 작아도 글 칸은 이 줄 수
 DETACHED_PROCESS = 0x00000008       # Windows CreateProcess 의 플래그 - 다른 OS 의 subprocess 에는 이 이름이 없다
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 
-PALETTE = confirm.PALETTE           # works DESIGN.md › 02 - 네이비 · 라임 · 무채색뿐 (빨강 없음)
+PALETTE = confirm.PALETTE           # W-10 다크 카본 계측기 색 - 무채색 + 단일 호박색뿐 (빨강 없음)
 WindowUnavailable = confirm.WindowUnavailable       # 창을 띄울 수 없다 (E-07) - 승인 창과 같은 예외
 WINDOW_TITLE = "Diode - 말 봉인"
 
@@ -107,10 +107,10 @@ TEXT_U3 = "바깥 주소가 있는 줄 %s - 지움 (U3)"
 TEXT_U4 = "답이 너무 깁니다 (U4)"
 TEXT_RESTORED_HINT = "이 창에서만 보입니다"
 
-# 상태 줄의 칩: (글, 바탕, 글자) - 경고 · 오류는 가장 밝은 글자색 + ERR 칩 (DESIGN.md › 02)
-_CHIPS = {"": ("SPEAK", "navy2", "white"), "info": ("SPEAK", "navy2", "white"), "ok": ("OK", "lime", "black"),
-          "alert": ("ERR", "white", "black"), "ask": ("ASK", "lime3", "black")}
-_STATUS_FG = {"": "navy5", "info": "white", "ok": "lime3", "alert": "white", "ask": "lime3"}
+# 상태 줄의 칩: (글, 바탕, 글자) - 경고 · 오류는 단일 호박색 바탕 + 검정 글자 (W-10)
+_CHIPS = {"": ("SPEAK", "carbon1", "graphite"), "info": ("SPEAK", "carbon1", "mist"), "ok": ("OK", "mist", "black"),
+          "alert": ("ERR", "amber", "black"), "ask": ("ASK", "amber", "black")}
+_STATUS_FG = {"": "graphite", "info": "mist", "ok": "mist", "alert": "amber", "ask": "amber"}
 
 # ---------------------------------------------------------------- 보이는 것 (화면과 무관한 내용)
 
@@ -680,27 +680,27 @@ class TkView(confirm.TkView):
         """글 칸 (세로 줄 포함). editable 이 아니면 읽기 전용이다 (state=disabled)."""
         tk = self._tk
         c = PALETTE
-        frame = tk.Frame(parent, bg=c["black"])
+        frame = tk.Frame(parent, bg=c["carbon"])
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(0, weight=1)
         options = {}
         if editable:
-            options.update(insertbackground=c["lime"], insertwidth=2, undo=True, maxundo=200)
+            options.update(insertbackground=c["amber"], insertwidth=2, undo=True, maxundo=200)
         else:
             options.update(insertwidth=0)
         if key == "restored":
             options["exportselection"] = False          # 선택해도 X11 의 선택 영역(PRIMARY)으로 내보내지 않는다
-        text = tk.Text(frame, wrap="word", width=BOX_WIDTH, height=height, font=self._fonts["body"], bg=c["black"], fg=c["gray4"],
-                       relief="flat", bd=0, padx=10, pady=8, highlightthickness=1, highlightbackground=c["navy3"],
-                       highlightcolor=c["lime"], selectbackground=c["navy3"], selectforeground=c["white"], takefocus=1,
+        text = tk.Text(frame, wrap="word", width=BOX_WIDTH, height=height, font=self._fonts["body"], bg=c["black"], fg=c["mist"],
+                       relief="flat", bd=0, padx=10, pady=8, highlightthickness=1, highlightbackground=c["hairline"],
+                       highlightcolor=c["mist"], selectbackground=c["amber_dim"], selectforeground=c["mist"], takefocus=1,
                        **options)
         text.grid(row=0, column=0, sticky="nsew")
-        scroll = tk.Scrollbar(frame, orient="vertical", command=text.yview, bg=c["navy2"], troughcolor=c["black"],
-                              activebackground=c["navy3"], relief="flat", bd=0)
+        scroll = tk.Scrollbar(frame, orient="vertical", command=text.yview, bg=c["carbon1"], troughcolor=c["black"],
+                              activebackground=c["graphite"], relief="flat", bd=0)
         scroll.grid(row=0, column=1, sticky="ns")
         text.configure(yscrollcommand=scroll.set)
-        text.tag_configure("token", background=c["lime"], foreground=c["black"])
-        text.tag_configure("hidden", background=c["white"], foreground=c["navy"])
+        text.tag_configure("token", background=c["amber"], foreground=c["black"])
+        text.tag_configure("hidden", background=c["mist"], foreground=c["black"])
         text.bind("<Tab>", self._focus_next)
         for sequence in ("<Shift-Tab>", "<ISO_Left_Tab>"):          # 키 이름이 없는 곳 (Windows) 에서는 건너뛴다
             try:
@@ -718,11 +718,11 @@ class TkView(confirm.TkView):
         """구역 이름줄 (칩 = 번호 + 영문 이름 · 한국어 이름 · 작은 설명 · 오른쪽 끝에 extra 가 단추를 붙인다)."""
         tk = self._tk
         c = PALETTE
-        bar = tk.Frame(parent, bg=c["black"])
+        bar = tk.Frame(parent, bg=c["carbon"])
         self._chip(bar, chip).pack(side="left")
-        tk.Label(bar, text=title, font=self._fonts["strong"], bg=c["black"], fg=c["white"]).pack(side="left", padx=8)
+        tk.Label(bar, text=title, font=self._fonts["strong"], bg=c["carbon"], fg=c["mist"]).pack(side="left", padx=8)
         if note:
-            tk.Label(bar, text=note, font=self._fonts["small"], bg=c["black"], fg=c["gray2"]).pack(side="left")
+            tk.Label(bar, text=note, font=self._fonts["small"], bg=c["carbon"], fg=c["graphite"]).pack(side="left")
         if extra is not None:
             extra(bar)
         return bar
@@ -745,13 +745,13 @@ class TkView(confirm.TkView):
         self._fonts = {}
         self._font("body", body)
         self._font("small", small)
-        self._font("strong", body, bold=True)
-        self._font("chip", small, bold=True)
-        self._font("button", body, bold=True)
-        self._font("title", title, bold=True)
+        self._font("strong", body)
+        self._font("chip", small)
+        self._font("button", body)
+        self._font("title", title)
 
         root.title(WINDOW_TITLE)
-        root.configure(bg=c["black"])
+        root.configure(bg=c["carbon"])
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
         root.report_callback_exception = self._on_callback_error
@@ -761,20 +761,20 @@ class TkView(confirm.TkView):
             root.bind_all(sequence, self._on_touch, add="+")
 
         # 00 - 맨 위 큰 글자
-        head = tk.Frame(root, bg=c["navy"], padx=16, pady=12)
+        head = tk.Frame(root, bg=c["carbon"], padx=16, pady=12)
         head.grid(row=0, column=0, sticky="ew")
-        self._chip(head, "SPEAK", c["navy3"], c["white"]).grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, 16))
-        w["title"] = tk.Label(head, text="말 봉인", font=self._fonts["title"], bg=c["navy"], fg=c["white"], anchor="w")
+        self._chip(head, "SPEAK", c["mist"], c["black"]).grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, 16))
+        w["title"] = tk.Label(head, text="말 봉인", font=self._fonts["title"], bg=c["carbon"], fg=c["mist"], anchor="w")
         w["title"].grid(row=0, column=1, sticky="w")
-        w["subtitle"] = self._wide_label(head, TEXT_SUBTITLE, "small", c["navy"], c["navy5"], side=100)
+        w["subtitle"] = self._wide_label(head, TEXT_SUBTITLE, "small", c["carbon"], c["graphite"], side=100)
         w["subtitle"].grid(row=1, column=1, sticky="w")
 
         # 본문 - 왼쪽은 나가는 쪽 (쓰기 -> 봉인 -> 복사) · 오른쪽은 돌아오는 쪽 (답 -> 되돌려 보기)
-        zone = tk.Frame(root, bg=c["black"], padx=16, pady=8)
+        zone = tk.Frame(root, bg=c["carbon"], padx=16, pady=8)
         zone.grid(row=1, column=0, sticky="nsew")
         zone.rowconfigure(0, weight=1)
-        left = tk.Frame(zone, bg=c["black"])
-        right = tk.Frame(zone, bg=c["black"])
+        left = tk.Frame(zone, bg=c["carbon"])
+        right = tk.Frame(zone, bg=c["carbon"])
         for column, side, pad in ((left, 0, (0, 8)), (right, 1, (8, 0))):
             zone.columnconfigure(side, weight=1, uniform="cols")
             column.grid(row=0, column=side, sticky="nsew", padx=pad)
@@ -787,16 +787,16 @@ class TkView(confirm.TkView):
         self._text_box(left, "sealed", 8, False).grid(row=3, column=0, sticky="nsew")
         w["sealed"].bind("<<Copy>>", self._copy_sealed)
         w["sealed"].bind("<<Cut>>", self._no_copy)
-        spec = tk.Frame(left, bg=c["black"])
+        spec = tk.Frame(left, bg=c["carbon"])
         spec.grid(row=4, column=0, sticky="ew", pady=(8, 0))
         spec.columnconfigure(1, weight=1)
         self._chip(spec, "03 CHECK").grid(row=0, column=0, sticky="w")
-        cell = tk.Frame(spec, bg=c["navy1"])
+        cell = tk.Frame(spec, bg=c["carbon1"])
         cell.grid(row=0, column=1, sticky="ew", padx=(8, 0))
-        w["check"] = self._label(cell, TEXT_NOT_SEALED, "body", c["navy1"], c["white"], side=170, padx=8)
+        w["check"] = self._label(cell, TEXT_NOT_SEALED, "body", c["carbon1"], c["graphite"], side=170, padx=8)
         w["check"].pack(side="left")
-        w["check_chip"] = self._chip(cell, "V<Vth", c["white"], c["black"])           # 문턱을 못 넘음 (걸렸을 때만 보인다)
-        buttons = tk.Frame(left, bg=c["black"])
+        w["check_chip"] = self._chip(cell, "V<Vth", c["amber"], c["black"])           # 문턱을 못 넘음 (걸렸을 때만 보인다)
+        buttons = tk.Frame(left, bg=c["carbon"])
         buttons.grid(row=5, column=0, sticky="w", pady=(8, 0))
         w["seal"] = self._button(buttons, "봉인", self._on_seal)
         w["copy"] = self._button(buttons, "복사", self._on_copy)
@@ -810,7 +810,7 @@ class TkView(confirm.TkView):
             w["unseal"].pack(side="right")
         self._bar(right, "04 ANSWER", "Claude 의 답 붙여 넣기", extra=unseal_button).grid(row=0, column=0, sticky="ew", pady=(0, 4))
         self._text_box(right, "answer", 6, True).grid(row=1, column=0, sticky="nsew")
-        w["unseal_note"] = self._label(right, "", "small", c["black"], c["gray4"], side=0, height=3)
+        w["unseal_note"] = self._label(right, "", "small", c["carbon"], c["graphite"], side=0, height=3)
         w["unseal_note"].grid(row=2, column=0, sticky="w", pady=(6, 0))
         self._bar(right, "05 RESTORED", "되돌린 글", TEXT_RESTORED_HINT).grid(row=3, column=0, sticky="ew", pady=(8, 4))
         self._text_box(right, "restored", 10, False).grid(row=4, column=0, sticky="nsew")
@@ -821,18 +821,18 @@ class TkView(confirm.TkView):
                 column.rowconfigure(row, weight=1)
 
         # 아래 줄 - 상태 한 줄 · 닫기
-        foot = tk.Frame(root, bg=c["navy"], padx=16, pady=10)
+        foot = tk.Frame(root, bg=c["carbon"], padx=16, pady=10)
         foot.grid(row=2, column=0, sticky="ew")
         foot.columnconfigure(1, weight=1)
         w["status_chip"] = self._chip(foot, "SPEAK")
         w["status_chip"].grid(row=0, column=0, sticky="nw", padx=(0, 12))
-        w["status"] = self._wide_label(foot, "", "small", c["navy"], c["white"], side=100, height=2)
+        w["status"] = self._wide_label(foot, "", "small", c["carbon"], c["mist"], side=100, height=2)
         w["status"].grid(row=0, column=1, columnspan=2, sticky="w")
         w["close"] = self._button(foot, "닫기", self._on_close)
         w["close"].grid(row=1, column=0, pady=(10, 0), padx=(0, 8))
-        w["tokens"] = tk.Label(foot, text="", font=self._fonts["small"], bg=c["navy"], fg=c["navy5"], anchor="w")
+        w["tokens"] = tk.Label(foot, text="", font=self._fonts["small"], bg=c["carbon"], fg=c["graphite"], anchor="w")
         w["tokens"].grid(row=1, column=1, sticky="w", pady=(10, 0))
-        w["time"] = tk.Label(foot, text="", font=self._fonts["small"], bg=c["navy"], fg=c["lime3"], anchor="e")
+        w["time"] = tk.Label(foot, text="", font=self._fonts["small"], bg=c["carbon"], fg=c["graphite"], anchor="e")
         w["time"].grid(row=1, column=2, sticky="e", pady=(10, 0))
         for key in ("seal", "copy", "clear", "unseal", "close"):
             for sequence in ("<Return>", "<KP_Enter>"):
@@ -906,7 +906,7 @@ class TkView(confirm.TkView):
         self._style(w["clear"], snap.clear_enabled, "비우기")
         self._style(w["unseal"], snap.unseal_enabled, "되돌려 보기", accent=True)
         self._style(w["close"], True, "닫기")
-        fg = {"pass": c["lime3"], "none": c["gray2"]}.get(snap.check_kind, c["white"])
+        fg = {"pass": c["mist"], "none": c["graphite"]}.get(snap.check_kind, c["amber"])
         w["check"].configure(text=snap.check_line, fg=fg)
         if snap.check_kind == "block":
             w["check_chip"].pack(side="left", padx=4)
