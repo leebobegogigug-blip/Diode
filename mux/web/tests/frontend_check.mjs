@@ -431,6 +431,188 @@ async function test_te_carbon_dark_tokens_and_anti_goals() {
   console.log("PASS: test_te_carbon_dark_tokens_and_anti_goals");
 }
 
+async function test_app_nav_modal_focus_and_help_mobile_css() {
+  const {
+    closeModalState,
+    syncModalInert,
+    dispatchNavAction,
+    splitDiodeInWindow,
+  } = await import("../src/app.js");
+  const { makeLeaf } = await import("../src/mux_tree.js");
+
+  for (const openModal of ["help", "shutdown"]) {
+    const st = { modal: openModal };
+    let renderCalls = 0;
+    let focusCalls = 0;
+    const closed = closeModalState(st, {
+      renderModal: () => {
+        renderCalls += 1;
+      },
+      focusActivePane: () => {
+        focusCalls += 1;
+      },
+    });
+    assert.equal(closed, true);
+    assert.equal(st.modal, null);
+    assert.equal(renderCalls, 1);
+    assert.equal(focusCalls, 1);
+  }
+
+  {
+    const st = { modal: "stopped" };
+    let renderCalls = 0;
+    let focusCalls = 0;
+    const closed = closeModalState(st, {
+      renderModal: () => {
+        renderCalls += 1;
+      },
+      focusActivePane: () => {
+        focusCalls += 1;
+      },
+    });
+    assert.equal(closed, false);
+    assert.equal(st.modal, "stopped");
+    assert.equal(renderCalls, 0);
+    assert.equal(focusCalls, 0);
+  }
+
+  const fakeAppEl = { inert: false };
+  syncModalInert(fakeAppEl, "help");
+  assert.equal(fakeAppEl.inert, true);
+  syncModalInert(fakeAppEl, null);
+  assert.equal(fakeAppEl.inert, false);
+
+  for (const [navId, expectedKind] of [
+    ["split-v", "h"],
+    ["split-h", "v"],
+    ["diode", "diode"],
+  ]) {
+    const st = { activeWinIdx: 0, modal: "help" };
+    const calls = [];
+    const ok = dispatchNavAction(navId, {
+      state: st,
+      renderAll: () => calls.push("renderAll"),
+      renderModal: () => calls.push("renderModal"),
+      renderTopNav: () => calls.push("renderTopNav"),
+      focusActivePane: () => calls.push("focusActivePane"),
+      splitFocused: (dir, role) => calls.push(`splitFocused:${dir}:${role}`),
+      splitDiode: () => calls.push("splitDiode"),
+      newWindow: () => calls.push("newWindow"),
+    });
+    assert.equal(ok, true);
+    assert.equal(st.activeWinIdx, 1);
+    assert.equal(st.modal, null);
+    assert.equal(calls.filter((c) => c === "renderAll").length, 1);
+    assert.equal(calls.includes("focusActivePane"), true);
+    if (expectedKind === "diode") {
+      assert.equal(calls.includes("splitDiode"), true);
+    } else {
+      assert.equal(calls.includes(`splitFocused:${expectedKind}:shell`), true);
+    }
+  }
+
+  {
+    const st = { activeWinIdx: 1, modal: "stopped" };
+    let touched = false;
+    const ok = dispatchNavAction("overview", {
+      state: st,
+      renderAll: () => {
+        touched = true;
+      },
+      renderModal: () => {
+        touched = true;
+      },
+      renderTopNav: () => {
+        touched = true;
+      },
+      focusActivePane: () => {
+        touched = true;
+      },
+      splitFocused: () => {
+        touched = true;
+      },
+      splitDiode: () => {
+        touched = true;
+      },
+      newWindow: () => {
+        touched = true;
+      },
+    });
+    assert.equal(ok, false);
+    assert.equal(touched, false);
+  }
+
+  {
+    const win = {
+      idx: 1,
+      name: "main",
+      root: makeLeaf("leaf-a", { kind: "pty", paneId: "p01", role: "claude" }),
+      focusedId: "leaf-a",
+      zoomedId: "leaf-a",
+    };
+    let wsCalls = 0;
+    let barCalls = 0;
+    const ok = splitDiodeInWindow(win, "leaf-diode-99", {
+      renderWorkspace: () => {
+        wsCalls += 1;
+      },
+      renderStatusBar: () => {
+        barCalls += 1;
+      },
+    });
+    assert.equal(ok, true);
+    assert.equal(win.zoomedId, null);
+    assert.equal(win.focusedId, "leaf-diode-99");
+    assert.equal(win.root.type, "split");
+    assert.equal(wsCalls, 1);
+    assert.equal(barCalls, 1);
+  }
+
+  const appJsSrc = fs.readFileSync(path.join(WEB_ROOT, "src/app.js"), "utf8");
+  const statusBarIdx = appJsSrc.indexOf("function renderStatusBar()");
+  const renderModalIdx = appJsSrc.indexOf("function renderModal()");
+  assert.equal(statusBarIdx >= 0 && renderModalIdx > statusBarIdx, true);
+  const statusBarSlice = appJsSrc.slice(statusBarIdx, renderModalIdx);
+  for (const id of ["[data-win]", "btn-new-win", "btn-help", "btn-quit"]) {
+    assert.equal(statusBarSlice.includes(id), true, `renderStatusBar missing ${id}`);
+  }
+  const blurCount = (statusBarSlice.match(/\.blur\(\)/g) || []).length;
+  assert.equal(blurCount >= 4, true, `renderStatusBar must blur all 4 footer button handlers (got ${blurCount})`);
+
+  const customCss = fs.readFileSync(path.join(WEB_ROOT, "styles/terminal.css"), "utf8");
+  assert.equal(
+    /\.term-modal-backdrop\s*\{[^}]*overflow-y:\s*auto/i.test(customCss),
+    true,
+    ".term-modal-backdrop must allow overflow-y: auto"
+  );
+  assert.equal(
+    /\.term-modal\s*\{[^}]*margin:\s*auto/i.test(customCss),
+    true,
+    ".term-modal must use margin: auto"
+  );
+  const vp375Start = customCss.indexOf("body.vp-375 {");
+  const mediaStart = customCss.indexOf("@media (max-width: 720px)");
+  assert.equal(vp375Start >= 0 && mediaStart > vp375Start, true);
+  const vp375Slice = customCss.slice(vp375Start, mediaStart);
+  const mediaSlice = customCss.slice(mediaStart);
+  for (const [label, slice] of [
+    ["body.vp-375", vp375Slice],
+    ["@media (max-width: 720px)", mediaSlice],
+  ]) {
+    assert.equal(
+      /\.term-modal\s*\{[^}]*padding:\s*var\(--spacing-15\)/i.test(slice),
+      true,
+      `${label} must set .term-modal padding: var(--spacing-15)`
+    );
+    assert.equal(
+      /\.te-key-grid\s*\{[^}]*grid-template-columns:\s*1fr/i.test(slice),
+      true,
+      `${label} must stack .te-key-grid to 1fr`
+    );
+  }
+  console.log("PASS: test_app_nav_modal_focus_and_help_mobile_css");
+}
+
 await test_b64_to_uint8array_roundtrip();
 await test_mux_tree_split_focus_zoom_and_remove();
 await test_pty_controller_reattaches_existing_element_on_remount();
@@ -439,4 +621,5 @@ await test_escape_html_and_attach_reconnect_tracker();
 await test_diode_pane_tick_preserves_scroll_and_no_flex_squish();
 test_dist_bundle_enforces_terminal_anti_goals();
 await test_te_carbon_dark_tokens_and_anti_goals();
-console.log("ALL FRONTEND TESTS PASSED (8/8)");
+await test_app_nav_modal_focus_and_help_mobile_css();
+console.log("ALL FRONTEND TESTS PASSED (9/9)");

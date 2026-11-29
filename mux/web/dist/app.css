@@ -1164,8 +1164,8 @@ button, input {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.78);
-  display: grid;
-  place-items: center;
+  display: flex;
+  overflow-y: auto;
   z-index: 50;
   padding: var(--spacing-22);
 }
@@ -1173,6 +1173,7 @@ button, input {
 .term-modal {
   max-width: 680px;
   width: 100%;
+  margin: auto;
   background: var(--color-carbon);
   border: 1px solid var(--color-canvas-mist);
   padding: var(--spacing-33);
@@ -1215,6 +1216,7 @@ button, input {
 .te-shutdown-modal {
   max-width: 560px;
   width: 100%;
+  margin: auto;
   background: var(--color-amber);
   color: var(--color-ink-black);
   padding: var(--spacing-33);
@@ -1268,6 +1270,12 @@ body.vp-375 .gate-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body.vp-375 .xray-row { grid-template-columns: 1fr; }
 body.vp-375 .tmux-bar { padding: 6px var(--spacing-15); flex-wrap: wrap; height: auto; }
 body.vp-375 .tmux-left, body.vp-375 .tmux-right { flex-wrap: wrap; gap: 4px 10px; }
+body.vp-375 .term-modal-backdrop { padding: var(--spacing-15); }
+body.vp-375 .term-modal { padding: var(--spacing-15); gap: var(--spacing-15); }
+body.vp-375 .te-shutdown-modal { padding: var(--spacing-22) var(--spacing-15); }
+body.vp-375 .te-key-grid { grid-template-columns: 1fr; }
+body.vp-375 .te-key-k { white-space: normal; padding: 6px 0 2px; border-bottom: 0; }
+body.vp-375 .te-key-v { padding: 0 0 8px; }
 
 @media (max-width: 720px) {
   html, body { overflow: hidden; height: 100%; }
@@ -1296,4 +1304,10 @@ body.vp-375 .tmux-left, body.vp-375 .tmux-right { flex-wrap: wrap; gap: 4px 10px
   .xray-row { grid-template-columns: 1fr; }
   .tmux-bar { padding: 6px var(--spacing-15); flex-wrap: wrap; height: auto; }
   .tmux-left, .tmux-right { flex-wrap: wrap; gap: 4px 10px; }
+  .term-modal-backdrop { padding: var(--spacing-15); }
+  .term-modal { padding: var(--spacing-15); gap: var(--spacing-15); }
+  .te-shutdown-modal { padding: var(--spacing-22) var(--spacing-15); }
+  .te-key-grid { grid-template-columns: 1fr; }
+  .te-key-k { white-space: normal; padding: 6px 0 2px; border-bottom: 0; }
+  .te-key-v { padding: 0 0 8px; }
 }

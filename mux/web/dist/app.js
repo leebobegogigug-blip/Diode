@@ -1017,12 +1017,88 @@ class TmuxKeymap {
 
 
 /* ── src/app.js ── */
+function syncModalInert(appEl, modal) {
+  if (appEl) appEl.inert = Boolean(modal);
+}
+function closeModalState(state, { renderModal, focusActivePane }) {
+  if (state.modal === "stopped") return false;
+  state.modal = null;
+  renderModal();
+  focusActivePane();
+  return true;
+}
+function splitDiodeInWindow(w, newId, { renderWorkspace, renderStatusBar }) {
+  if (!w || w.idx === 0) return false;
+  const newLeaf = makeLeaf(newId, {
+    kind: "diode",
+    role: "diode",
+    title: "DIODE // AIRLOCK",
+  });
+  w.zoomedId = null;
+  w.root = w.root ? splitNode(w.root, w.focusedId, "h", newLeaf, 0.5) : newLeaf;
+  w.focusedId = newId;
+  renderWorkspace();
+  renderStatusBar();
+  return true;
+}
+function dispatchNavAction(
+  id,
+  {
+    state,
+    renderAll,
+    renderModal,
+    renderTopNav,
+    focusActivePane,
+    splitFocused,
+    splitDiode,
+    newWindow,
+  }
+) {
+  if (state.modal === "stopped") return false;
+  if (id === "help" || id === "shutdown") {
+    state.modal = state.modal === id ? null : id;
+    renderModal();
+    if (!state.modal) focusActivePane();
+    return true;
+  }
+  state.modal = null;
+  if (id === "overview") {
+    state.activeWinIdx = 0;
+    renderAll();
+  } else if (id === "workspace") {
+    if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+    renderAll();
+    focusActivePane();
+  } else if (id === "split-v" || id === "split-h") {
+    const switched = state.activeWinIdx === 0;
+    if (switched) {
+      state.activeWinIdx = 1;
+      renderAll();
+    } else {
+      renderModal();
+      renderTopNav();
+    }
+    splitFocused(id === "split-v" ? "h" : "v", "shell");
+    focusActivePane();
+  } else if (id === "diode") {
+    const switched = state.activeWinIdx === 0;
+    if (switched) {
+      state.activeWinIdx = 1;
+      renderAll();
+    } else {
+      renderModal();
+      renderTopNav();
+    }
+    splitDiode();
+    focusActivePane();
+  } else if (id === "new-win") {
+    newWindow();
+    focusActivePane();
+  }
+  return true;
+}
 
-
-
-
-
-
+if (typeof window !== "undefined" && typeof document !== "undefined") {
 (function () {
   const params = new URLSearchParams(window.location.search);
   // Strip ?token= from URL bar immediately while preserving test query flags
@@ -1195,8 +1271,7 @@ class TmuxKeymap {
   const keymap = new TmuxKeymap({
     isModalOpen: () => Boolean(state.modal),
     closeModal: () => {
-      state.modal = null;
-      renderModal();
+      closeModalState(state, { renderModal, focusActivePane });
     },
     confirmModalIfShutdown: () => {
       if (state.modal === "shutdown") {
@@ -1218,18 +1293,10 @@ class TmuxKeymap {
       wsSend({ type: "spawn", role, cwd: null, cols: 80, rows: 24 });
     },
     splitDiode: () => {
-      const w = activeWin();
-      if (w.idx === 0) return;
-      const newId = "leaf-diode-" + ++nodeSeq;
-      const newLeaf = makeLeaf(newId, {
-        kind: "diode",
-        role: "diode",
-        title: "DIODE // AIRLOCK",
+      splitDiodeInWindow(activeWin(), "leaf-diode-" + ++nodeSeq, {
+        renderWorkspace,
+        renderStatusBar,
       });
-      w.zoomedId = null;
-      w.root = w.root ? splitNode(w.root, w.focusedId, "h", newLeaf, 0.5) : newLeaf;
-      w.focusedId = newId;
-      renderWorkspace();
     },
     cycleFocus: (delta) => {
       const w = activeWin();
@@ -1595,50 +1662,16 @@ class TmuxKeymap {
     nav.querySelectorAll("[data-nav]").forEach((btn) => {
       btn.addEventListener("click", () => {
         btn.blur();
-        if (state.modal === "stopped") return;
-        const id = btn.dataset.nav;
-        if (id === "help") {
-          state.modal = state.modal === "help" ? null : "help";
-          renderModal();
-          if (!state.modal) focusActivePane();
-          return;
-        }
-        if (id === "shutdown") {
-          state.modal = state.modal === "shutdown" ? null : "shutdown";
-          renderModal();
-          if (!state.modal) focusActivePane();
-          return;
-        }
-        state.modal = null;
-        if (id === "overview") {
-          state.activeWinIdx = 0;
-          renderAll();
-        } else if (id === "workspace") {
-          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
-          renderAll();
-          focusActivePane();
-        } else if (id === "split-v") {
-          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
-          renderModal();
-          keymap.actions.splitFocused("h", "shell");
-          renderTopNav();
-          focusActivePane();
-        } else if (id === "split-h") {
-          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
-          renderModal();
-          keymap.actions.splitFocused("v", "shell");
-          renderTopNav();
-          focusActivePane();
-        } else if (id === "diode") {
-          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
-          renderModal();
-          keymap.actions.splitDiode();
-          renderTopNav();
-          focusActivePane();
-        } else if (id === "new-win") {
-          keymap.actions.newWindow();
-          focusActivePane();
-        }
+        dispatchNavAction(btn.dataset.nav, {
+          state,
+          renderAll,
+          renderModal,
+          renderTopNav,
+          focusActivePane,
+          splitFocused: keymap.actions.splitFocused,
+          splitDiode: keymap.actions.splitDiode,
+          newWindow: keymap.actions.newWindow,
+        });
       });
     });
   }
@@ -1747,18 +1780,31 @@ class TmuxKeymap {
 
     bar.querySelectorAll("[data-win]").forEach((b) => {
       b.addEventListener("click", () => {
+        b.blur();
+        if (state.modal === "stopped") return;
         state.activeWinIdx = parseInt(b.dataset.win, 10);
         renderAll();
+        focusActivePane();
       });
     });
-    document.getElementById("btn-new-win").addEventListener("click", () => {
+    const btnNewWin = document.getElementById("btn-new-win");
+    btnNewWin.addEventListener("click", () => {
+      btnNewWin.blur();
+      if (state.modal === "stopped") return;
       keymap.actions.newWindow();
+      focusActivePane();
     });
-    document.getElementById("btn-help").addEventListener("click", () => {
+    const btnHelp = document.getElementById("btn-help");
+    btnHelp.addEventListener("click", () => {
+      btnHelp.blur();
+      if (state.modal === "stopped") return;
       state.modal = "help";
       renderModal();
     });
-    document.getElementById("btn-quit").addEventListener("click", () => {
+    const btnQuit = document.getElementById("btn-quit");
+    btnQuit.addEventListener("click", () => {
+      btnQuit.blur();
+      if (state.modal === "stopped") return;
       state.modal = "shutdown";
       renderModal();
     });
@@ -1766,6 +1812,7 @@ class TmuxKeymap {
 
   function renderModal() {
     renderTopNav();
+    syncModalInert(document.getElementById("mux-app"), state.modal);
     const host = document.getElementById("modal-host");
     if (!state.modal) {
       host.innerHTML = "";
@@ -1795,15 +1842,11 @@ class TmuxKeymap {
         </div>
       `;
       document.getElementById("modal-close").addEventListener("click", () => {
-        state.modal = null;
-        renderModal();
-        focusActivePane();
+        closeModalState(state, { renderModal, focusActivePane });
       });
       document.getElementById("modal-bg").addEventListener("click", (e) => {
         if (e.target.id === "modal-bg") {
-          state.modal = null;
-          renderModal();
-          focusActivePane();
+          closeModalState(state, { renderModal, focusActivePane });
         }
       });
     } else if (state.modal === "shutdown") {
@@ -1833,9 +1876,7 @@ class TmuxKeymap {
         </div>
       `;
       document.getElementById("sd-cancel").addEventListener("click", () => {
-        state.modal = null;
-        renderModal();
-        focusActivePane();
+        closeModalState(state, { renderModal, focusActivePane });
       });
       document.getElementById("sd-yes").addEventListener("click", () => {
         wsSend({ type: "shutdown" });
@@ -1993,6 +2034,7 @@ class TmuxKeymap {
     }, 450);
   }
 })();
+}
 
 })();
 if (window.__muxReady) { await window.__muxReady; }
