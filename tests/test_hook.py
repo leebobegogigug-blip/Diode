@@ -424,6 +424,113 @@ class DataFolderGuard(Base):
         self.assertDenied(self.tool("Read", {"file_path": os.path.join(empty, "dictionary.json")}, self.other, home=empty))
 
 
+class MuxAndTerminalDataGuard(Base):
+    """M-B: diode-mux(runtime.json) · terminal-1(server-password · instances.json) 데이터 폴더도 Claude 가 읽거나 고치지 못한다."""
+
+    def _env_with_appdata(self):
+        uh = os.path.join(self.tmp, "uhome")
+        la = os.path.join(uh, "AppData", "Local")
+        mux_d = os.path.join(la, "diode-mux")
+        t1_d = os.path.join(la, "terminal-1")
+        posix_mux = os.path.join(uh, ".local", "share", "diode-mux")
+        posix_t1 = os.path.join(uh, ".local", "share", "terminal-1")
+        for d in (mux_d, t1_d, posix_mux, posix_t1):
+            os.makedirs(d, exist_ok=True)
+        write_json(os.path.join(mux_d, "runtime.json"), {"pid": 1, "port": 8795, "token": "tok"})
+        write_json(os.path.join(posix_mux, "runtime.json"), {"pid": 1, "port": 8795, "token": "tok"})
+        self._write(os.path.join(t1_d, "server-password"), "pw\n")
+        self._write(os.path.join(posix_t1, "server-password"), "pw\n")
+        return {"HOME": uh, "USERPROFILE": uh, "LOCALAPPDATA": la}, mux_d, t1_d, posix_mux, posix_t1
+
+    def _write(self, path, text):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_file_tools_deny_mux_and_t1_data_dirs(self):
+        env_extra, mux_d, t1_d, posix_mux, posix_t1 = self._env_with_appdata()
+        for target in (os.path.join(mux_d, "runtime.json"), os.path.join(t1_d, "server-password"),
+                       os.path.join(posix_mux, "runtime.json"), os.path.join(posix_t1, "server-password"),
+                       "%LOCALAPPDATA%\\diode-mux\\runtime.json", "%LOCALAPPDATA%\\terminal-1\\server-password"):
+            for project in (self.other, self.room):
+                for name in ("Read", "Write", "Edit"):
+                    res = self.call("tool", {"tool_name": name, "tool_input": {"file_path": target, "content": "x"}},
+                                    project, env_extra=env_extra)
+                    self.assertDenied(res)
+        for folder in (mux_d, t1_d, posix_mux, posix_t1):
+            self.assertDenied(self.call("tool", {"tool_name": "Grep", "tool_input": {"pattern": "tok", "path": folder}},
+                                        self.other, env_extra=env_extra))
+            self.assertDenied(self.call("tool", {"tool_name": "Glob", "tool_input": {"pattern": "*", "path": folder}},
+                                        self.other, env_extra=env_extra))
+
+    def test_shell_and_mention_deny_mux_and_t1_secrets(self):
+        env_extra, mux_d, t1_d, posix_mux, _ = self._env_with_appdata()
+        for cmd in (
+            "cat %s/runtime.json" % mux_d,
+            "cat %s/runtime.json" % posix_mux,
+            "type %LOCALAPPDATA%\\diode-mux\\runtime.json",
+            "Get-Content $env:LOCALAPPDATA\\diode-mux\\runtime.json",
+            "cd ~/.local/share && cat diode-mux/runtime.json",
+            "cat %s/server-password" % t1_d,
+            "type %LOCALAPPDATA%\\terminal-1\\server-password",
+            "cat terminal-1/instances.json",
+        ):
+            for sh in ("Bash", "PowerShell"):
+                res = self.call("tool", {"tool_name": sh, "tool_input": {"command": cmd}}, self.other, env_extra=env_extra)
+                self.assertDenied(res)
+        # cwd 가 diode-mux 데이터 폴더 안일 때도 막는다
+        res = self.call("tool", {"tool_name": "Bash", "tool_input": {"command": "cat runtime.json"}, "cwd": mux_d},
+                        self.other, env_extra=env_extra)
+        self.assertDenied(res)
+        # @파일 끌어오기도 막는다
+        code, _, _ = self.call("prompt", {"prompt": "읽어 @%s" % os.path.join(mux_d, "runtime.json"),
+                                           "permission_mode": "default"}, self.other, env_extra=env_extra)
+        self.assertEqual(code, 2)
+        # 정상 명령은 통과한다
+        self.assertAllowed(self.call("tool", {"tool_name": "Bash",
+                                              "tool_input": {"command": 'python "/x/diode/diode.py" --status --json'}},
+                                     self.other, env_extra=env_extra))
+
+
+class LoopbackPortGuard(Base):
+    """M-C: Bash · PowerShell · WebFetch 가 opencode(4096-4195) · mux(8795-8814) 루프백 포트를 부르면 막는다."""
+
+    def test_shell_loopback_ports_denied_and_normal_commands_allowed(self):
+        denied_cmds = (
+            "curl http://127.0.0.1:4096/session",
+            "curl -s http://127.0.0.1:4195/session/s1/message",
+            "curl http://localhost:8795/",
+            "curl http://localhost:8814/ws",
+            "curl -g http://[::1]:4096/session",
+            "Invoke-WebRequest http://localhost:4096/session",
+            "Invoke-RestMethod -Uri 'http://127.0.0.1:8795/healthz'",
+            'curl "http://127.0.0.1:4096/session"',
+        )
+        for cmd in denied_cmds:
+            for sh in ("Bash", "PowerShell"):
+                self.assertDenied(self.tool(sh, {"command": cmd}, self.other))
+        # 설정 전(unset)에도 막는다
+        empty = os.path.join(self.tmp, "empty")
+        self.assertDenied(self.tool("Bash", {"command": "curl http://127.0.0.1:4096/session"}, self.other, home=empty))
+
+        # 정상 명령과 범위 밖 포트는 통과한다
+        allowed_cmds = (
+            'python "/x/diode/diode.py" --status --json',
+            "python diode.py version",
+            "curl https://example.com/api",
+            "curl http://127.0.0.1:3000/health",
+            "curl http://localhost:8080/",
+        )
+        for cmd in allowed_cmds:
+            self.assertAllowed(self.tool("Bash", {"command": cmd}, self.other))
+
+    def test_webfetch_loopback_ports_denied(self):
+        for url in ("http://127.0.0.1:4096/session", "http://localhost:8795/", "http://[::1]:4100/permission"):
+            self.assertDenied(self.tool("WebFetch", {"url": url}, self.other))
+        self.assertAllowed(self.tool("WebFetch", {"url": "https://example.com/docs"}, self.other))
+        self.assertAllowed(self.tool("WebFetch", {"url": "http://127.0.0.1:3000/"}, self.other))
+
+
 class SwitchGuard(Base):
     """Claude 가 도구로 다음 세션의 Diode 를 끄지 못한다 — Claude Code 설정 파일 쓰기 · claude plugin 끄기 · Diode 없는
     claude 띄우기 (SP-11 · L-28 · AL-12). 사람이 끄는 것은 관리형 설정이 맡는다. 합성 자리만 (이 PC 의 설정은 건드리지 않는다)."""

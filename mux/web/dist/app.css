@@ -1,0 +1,1313 @@
+/**
+ * Copyright (c) 2014 The xterm.js authors. All rights reserved.
+ * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
+ * https://github.com/chjj/term.js
+ * @license MIT
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ *
+ * Originally forked from (with the author's permission):
+ *   Fabrice Bellard's javascript vt100 for jslinux:
+ *   http://bellard.org/jslinux/
+ *   Copyright (c) 2011 Fabrice Bellard
+ *   The original design remains. The terminal itself
+ *   has been extended to include xterm CSI codes, among
+ *   other features.
+ */
+
+/**
+ *  Default styles for xterm.js
+ */
+
+.xterm {
+    cursor: text;
+    position: relative;
+    user-select: none;
+    -ms-user-select: none;
+    -webkit-user-select: none;
+}
+
+.xterm.focus,
+.xterm:focus {
+    outline: none;
+}
+
+.xterm .xterm-helpers {
+    position: absolute;
+    top: 0;
+    /**
+     * The z-index of the helpers must be higher than the canvases in order for
+     * IMEs to appear on top.
+     */
+    z-index: 5;
+}
+
+.xterm .xterm-helper-textarea {
+    padding: 0;
+    border: 0;
+    margin: 0;
+    /* Move textarea out of the screen to the far left, so that the cursor is not visible */
+    position: absolute;
+    opacity: 0;
+    left: -9999em;
+    top: 0;
+    width: 0;
+    height: 0;
+    z-index: -5;
+    /** Prevent wrapping so the IME appears against the textarea at the correct position */
+    white-space: nowrap;
+    overflow: hidden;
+    resize: none;
+}
+
+.xterm .composition-view {
+    /* TODO: Composition position got messed up somewhere */
+    background: #000;
+    color: #FFF;
+    display: none;
+    position: absolute;
+    white-space: nowrap;
+    z-index: 1;
+}
+
+.xterm .composition-view.active {
+    display: block;
+}
+
+.xterm .xterm-viewport {
+    /* On OS X this is required in order for the scroll bar to appear fully opaque */
+    background-color: #000;
+    overflow-y: scroll;
+    cursor: default;
+    position: absolute;
+    right: 0;
+    left: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.xterm .xterm-screen {
+    position: relative;
+}
+
+.xterm .xterm-screen canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.xterm .xterm-scroll-area {
+    visibility: hidden;
+}
+
+.xterm-char-measure-element {
+    display: inline-block;
+    visibility: hidden;
+    position: absolute;
+    top: 0;
+    left: -9999em;
+    line-height: normal;
+}
+
+.xterm.enable-mouse-events {
+    /* When mouse events are enabled (eg. tmux), revert to the standard pointer cursor */
+    cursor: default;
+}
+
+.xterm.xterm-cursor-pointer,
+.xterm .xterm-cursor-pointer {
+    cursor: pointer;
+}
+
+.xterm.column-select.focus {
+    /* Column selection mode */
+    cursor: crosshair;
+}
+
+.xterm .xterm-accessibility:not(.debug),
+.xterm .xterm-message {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    z-index: 10;
+    color: transparent;
+    pointer-events: none;
+}
+
+.xterm .xterm-accessibility-tree:not(.debug) *::selection {
+  color: transparent;
+}
+
+.xterm .xterm-accessibility-tree {
+  user-select: text;
+  white-space: pre;
+}
+
+.xterm .live-region {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.xterm-dim {
+    /* Dim should not apply to background, so the opacity of the foreground color is applied
+     * explicitly in the generated class and reset to 1 here */
+    opacity: 1 !important;
+}
+
+.xterm-underline-1 { text-decoration: underline; }
+.xterm-underline-2 { text-decoration: double underline; }
+.xterm-underline-3 { text-decoration: wavy underline; }
+.xterm-underline-4 { text-decoration: dotted underline; }
+.xterm-underline-5 { text-decoration: dashed underline; }
+
+.xterm-overline {
+    text-decoration: overline;
+}
+
+.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }
+.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }
+.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }
+.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }
+.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }
+
+.xterm-strikethrough {
+    text-decoration: line-through;
+}
+
+.xterm-screen .xterm-decoration-container .xterm-decoration {
+	z-index: 6;
+	position: absolute;
+}
+
+.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {
+	z-index: 7;
+}
+
+.xterm-decoration-overview-ruler {
+    z-index: 8;
+    position: absolute;
+    top: 0;
+    right: 0;
+    pointer-events: none;
+}
+
+.xterm-decoration-top {
+    z-index: 2;
+    position: relative;
+}
+
+/* ── diode-mux: Teenage Engineering Carbon Dark Design System ── */
+
+@font-face {
+  font-family: "te-20";
+  font-style: normal;
+  font-weight: 100;
+  font-display: swap;
+  src: local("te-20 Thin"), local("Inter Thin"), local("Inter-Thin"),
+       local("Helvetica Neue UltraLight"), local("Helvetica Neue Thin"),
+       local("Segoe UI Light"), local("Apple SD Gothic Neo Thin");
+}
+
+@font-face {
+  font-family: "te-20";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: local("te-20 Light"), local("Inter Light"), local("Inter-Light"),
+       local("Helvetica Neue Light"), local("Segoe UI Light"),
+       local("Apple SD Gothic Neo Light");
+}
+
+@font-face {
+  font-family: "te-40";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: local("te-40"), local("te-20 Light"), local("Inter Light"),
+       local("Inter-Light"), local("Helvetica Neue Light"),
+       local("Segoe UI Light"), local("Apple SD Gothic Neo Light");
+}
+
+:root {
+  /* Colors — 5 Carbon Neutrals + 1 Rationed Warning State */
+  --color-carbon: #0f0e12;
+  --color-carbon-raised: #17161c;
+  --color-ink-black: #000000;
+  --color-canvas-mist: #f6f8f7;
+  --color-graphite: #b2b2b2;
+  --color-hairline: #26252b;
+  --color-dim: #66656d;
+  --color-amber: #f0a800;
+  --color-amber-dim: #332505;
+
+  /* Typography — Families */
+  --font-te-20: "te-20", "Inter", "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-te-40: "te-40", "te-20", "Inter", "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "SF Mono", "D2Coding", Menlo, ui-monospace, monospace;
+
+  /* Typography — Scale */
+  --text-caption: 13px;
+  --leading-caption: 1.5;
+  --text-subheading: 19px;
+  --leading-subheading: 1.15;
+  --text-heading-sm: 24px;
+  --leading-heading-sm: 1.15;
+  --text-heading: 26px;
+  --leading-heading: 1.15;
+  --text-heading-lg: 40px;
+  --leading-heading-lg: 1.11;
+
+  /* Typography — Weights */
+  --font-weight-thin: 100;
+  --font-weight-light: 300;
+
+  /* Spacing */
+  --spacing-15: 15px;
+  --spacing-22: 22px;
+  --spacing-33: 33px;
+  --spacing-66: 66px;
+
+  /* Layout & Radii */
+  --page-max-width: 1200px;
+  --section-gap: 66px;
+  --card-padding: 0px;
+  --element-gap: 15px;
+  --radius-tags: 0px;
+  --radius-cards: 0px;
+  --radius-global: 0px;
+  --radius-inputs: 0px;
+  --radius-buttons: 0px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--color-carbon);
+  color: var(--color-canvas-mist);
+  font-family: var(--font-te-20);
+  font-weight: var(--font-weight-thin);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input {
+  font-family: var(--font-te-20);
+  font-weight: var(--font-weight-thin);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0 !important;
+  cursor: pointer;
+}
+
+.mux-app {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background: var(--color-carbon);
+}
+
+/* ── Top Hardware Instrument Bar ── */
+.te-nav {
+  flex: 0 0 auto;
+  min-height: 60px;
+  background: var(--color-carbon);
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 8px var(--spacing-22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-22);
+  user-select: none;
+}
+
+.te-nav-brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-15);
+  min-width: 0;
+}
+
+.te-wordmark {
+  font-family: var(--font-te-20);
+  font-weight: var(--font-weight-light);
+  font-size: var(--text-heading-sm);
+  line-height: var(--leading-heading-sm);
+  color: var(--color-canvas-mist);
+  white-space: nowrap;
+}
+
+.te-wordmark-meta {
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  color: var(--color-graphite);
+  white-space: nowrap;
+}
+
+.te-nav-items {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-15);
+  flex-wrap: wrap;
+}
+
+.te-nav-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px 4px;
+  color: var(--color-graphite);
+  border-bottom: 1px solid transparent;
+  transition: color 120ms linear, border-color 120ms linear;
+}
+
+.te-nav-item:hover {
+  color: var(--color-canvas-mist);
+}
+
+.te-nav-item.active {
+  color: var(--color-canvas-mist);
+  border-bottom-color: var(--color-canvas-mist);
+}
+
+.te-nav-item.te-nav-danger:hover,
+.te-nav-item.te-nav-danger.active {
+  color: var(--color-amber);
+  border-bottom-color: var(--color-amber);
+}
+
+.te-nav-item svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.te-nav-lbl {
+  font-size: var(--text-caption);
+  line-height: 1.15;
+  font-weight: var(--font-weight-thin);
+  white-space: nowrap;
+}
+
+/* ── Main Split Stage ── */
+.mux-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  background: var(--color-ink-black);
+}
+
+.mux-split {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.mux-split.dir-h { flex-direction: row; }
+.mux-split.dir-v { flex-direction: column; }
+
+.mux-slot {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mux-divider {
+  flex: 0 0 3px;
+  background: var(--color-hairline);
+  position: relative;
+  z-index: 5;
+}
+.mux-divider.dir-h { cursor: col-resize; }
+.mux-divider.dir-v { cursor: row-resize; }
+.mux-divider:hover, .mux-divider.dragging {
+  background: var(--color-amber);
+}
+
+/* ── Individual Pane Chrome ── */
+.mux-pane {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--card-padding);
+  background: var(--color-ink-black);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.mux-pane.focused {
+  border-top-color: var(--color-canvas-mist);
+}
+
+.pane-bar {
+  flex: 0 0 auto;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 var(--spacing-15);
+  background: var(--color-carbon);
+  border-bottom: 1px solid var(--color-hairline);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pane-bar-left {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.pane-bar-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pane-idx {
+  flex: 0 0 auto;
+  color: var(--color-graphite);
+  font-weight: var(--font-weight-thin);
+}
+
+.mux-pane.focused .pane-idx {
+  color: var(--color-canvas-mist);
+}
+
+.pane-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-canvas-mist);
+  font-weight: var(--font-weight-light);
+}
+
+.pane-cwd {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-graphite);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pane-state {
+  color: var(--color-graphite);
+  font-size: var(--text-caption);
+}
+
+.pane-state.warn {
+  color: var(--color-amber);
+}
+
+.tbtn {
+  padding: 0 2px;
+  color: var(--color-graphite);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  text-decoration: none;
+}
+.tbtn:hover {
+  color: var(--color-canvas-mist);
+  text-decoration: underline;
+}
+.tbtn.active {
+  color: var(--color-canvas-mist);
+  text-decoration: underline;
+}
+.tbtn.danger:hover {
+  color: var(--color-amber);
+}
+
+.pane-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--color-ink-black);
+}
+
+.xterm-mount {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: var(--color-ink-black);
+}
+.xterm-mount .xterm { height: 100%; }
+
+.pty-exit-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px var(--spacing-15);
+  background: var(--color-carbon);
+  border-top: 1px solid var(--color-amber);
+  color: var(--color-amber);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-15);
+  font-size: var(--text-caption);
+  z-index: 4;
+}
+
+/* ── Flat TE Controls & Hairline Buttons ── */
+.te-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--color-hairline);
+  background: transparent;
+  color: var(--color-graphite);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  white-space: nowrap;
+}
+.te-btn:hover {
+  color: var(--color-canvas-mist);
+  border-color: var(--color-canvas-mist);
+}
+.te-btn.active {
+  background: var(--color-canvas-mist);
+  color: var(--color-ink-black);
+  border-color: var(--color-canvas-mist);
+}
+.te-btn.active-amber {
+  background: var(--color-amber);
+  color: var(--color-ink-black);
+  border-color: var(--color-amber);
+}
+
+.te-btn-solid {
+  padding: 8px 16px;
+  background: var(--color-ink-black);
+  color: var(--color-canvas-mist);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  border: 1px solid var(--color-ink-black);
+}
+.te-btn-solid:hover {
+  background: var(--color-carbon);
+}
+
+.te-btn-invert {
+  padding: 8px 16px;
+  background: var(--color-canvas-mist);
+  color: var(--color-ink-black);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  border: 1px solid var(--color-canvas-mist);
+}
+.te-btn-invert:hover {
+  background: var(--color-amber);
+  border-color: var(--color-amber);
+}
+
+.te-btn-text {
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--color-ink-black);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+}
+.te-btn-text:hover {
+  text-decoration: underline;
+}
+
+.te-action-link {
+  color: var(--color-canvas-mist);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  text-decoration: none;
+  padding: 0;
+}
+.te-action-link:hover {
+  text-decoration: underline;
+}
+.te-action-link.amber {
+  color: var(--color-amber);
+}
+
+/* ── DIODE Airlock Technical Datasheet Pane ── */
+.diode-tui {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px var(--spacing-22) var(--spacing-15);
+  background: var(--color-carbon);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  line-height: var(--leading-caption);
+}
+
+.diode-tui > * {
+  flex-shrink: 0;
+}
+
+.dt-keybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.dt-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dt-label {
+  color: var(--color-graphite);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+}
+
+.te-status-strip {
+  padding: var(--spacing-15);
+  background: var(--color-ink-black);
+  border: 1px solid var(--color-hairline);
+  color: var(--color-canvas-mist);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--spacing-15);
+}
+
+.te-amber-callout {
+  padding: var(--spacing-15);
+  background: var(--color-amber);
+  color: var(--color-ink-black);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px var(--spacing-15);
+}
+
+.te-amber-left {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-15);
+  min-width: 0;
+}
+
+.te-amber-left svg {
+  flex: 0 0 20px;
+}
+
+.te-amber-right {
+  font-weight: var(--font-weight-light);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.dt-sect-head {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--spacing-15);
+}
+
+.dt-sect-title {
+  font-family: var(--font-te-20);
+  font-size: var(--text-subheading);
+  line-height: var(--leading-subheading);
+  font-weight: var(--font-weight-light);
+  color: var(--color-canvas-mist);
+}
+
+.dt-sect-sub {
+  color: var(--color-graphite);
+  font-size: var(--text-caption);
+}
+
+/* 4-Column Instrument Readout */
+.readout-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--color-hairline);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.rcell {
+  padding: 10px var(--spacing-15);
+  border-right: 1px solid var(--color-hairline);
+  min-width: 0;
+}
+.rcell:last-child {
+  border-right: 0;
+}
+
+.rcell-lbl {
+  color: var(--color-graphite);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  margin-bottom: 4px;
+}
+
+.rcell-val {
+  font-family: var(--font-te-40);
+  font-size: clamp(26px, 2.5vw, 40px);
+  line-height: var(--leading-heading-lg);
+  font-weight: var(--font-weight-light);
+  color: var(--color-canvas-mist);
+}
+
+.rcell-val.amber {
+  color: var(--color-amber);
+}
+
+.rcell-sub {
+  font-family: var(--font-te-20);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  color: var(--color-graphite);
+}
+
+/* 3-Column Ruled PN-Junction Schematic */
+.circuit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--spacing-22);
+  align-items: stretch;
+}
+
+.cnode {
+  padding: 10px var(--spacing-15);
+  background: var(--color-ink-black);
+  border: 1px solid var(--color-hairline);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.cnode.chamber {
+  border-color: var(--color-graphite);
+}
+.cnode.chamber.blocked {
+  border-color: var(--color-amber);
+}
+
+.cnode-title {
+  font-size: var(--text-subheading);
+  line-height: var(--leading-subheading);
+  font-weight: var(--font-weight-light);
+  color: var(--color-canvas-mist);
+}
+
+.cnode-row {
+  font-size: var(--text-caption);
+  color: var(--color-graphite);
+}
+.cnode-row.mist { color: var(--color-canvas-mist); }
+.cnode-row.amber { color: var(--color-amber); }
+
+.rail-strip {
+  padding: 10px var(--spacing-15);
+  background: var(--color-ink-black);
+  border: 1px solid var(--color-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.rail-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-15);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rail-track {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-graphite);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rail-track.amber {
+  color: var(--color-amber);
+}
+
+/* Ruled Technical Spec Tables (X-Ray / Audit) */
+.xray-table, .audit-box {
+  background: var(--color-ink-black);
+  border: 1px solid var(--color-hairline);
+  display: flex;
+  flex-direction: column;
+}
+
+.xray-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-15);
+  padding: 8px var(--spacing-15);
+  border-bottom: 1px solid var(--color-hairline);
+  font-size: var(--text-caption);
+}
+.xray-row:last-child { border-bottom: 0; }
+
+.gate-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--color-hairline);
+  border-left: 1px solid var(--color-hairline);
+  background: var(--color-ink-black);
+}
+
+.gcell {
+  border-right: 1px solid var(--color-hairline);
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.gcell.amber {
+  background: var(--color-amber-dim);
+}
+.gcell-val {
+  color: var(--color-canvas-mist);
+}
+.gcell-val.amber {
+  color: var(--color-amber);
+}
+
+.worker-box {
+  border: 1px solid var(--color-hairline);
+  background: var(--color-ink-black);
+  padding: 10px var(--spacing-15);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.te-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--color-hairline);
+  color: var(--color-canvas-mist);
+  font-size: var(--text-caption);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.te-tag.solid {
+  background: var(--color-canvas-mist);
+  color: var(--color-ink-black);
+  border-color: var(--color-canvas-mist);
+}
+.te-tag.amber {
+  background: var(--color-amber);
+  color: var(--color-ink-black);
+  border-color: var(--color-amber);
+}
+
+.audit-row {
+  display: flex;
+  gap: var(--spacing-15);
+  align-items: baseline;
+  padding: 8px var(--spacing-15);
+  border-bottom: 1px solid var(--color-hairline);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.audit-row:last-child { border-bottom: 0; }
+
+/* ── 00:overview Hardware Catalogue ── */
+.overview-tui {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: var(--color-carbon);
+}
+
+.ov-shell {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: var(--spacing-33) var(--spacing-66) var(--spacing-66);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-33);
+}
+
+.ov-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--spacing-22);
+  padding-bottom: var(--spacing-22);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.ov-title {
+  font-family: var(--font-te-40);
+  font-size: var(--text-heading-lg);
+  line-height: var(--leading-heading-lg);
+  font-weight: var(--font-weight-light);
+  color: var(--color-canvas-mist);
+}
+
+.ov-actions {
+  display: flex;
+  gap: var(--spacing-15);
+  flex-wrap: wrap;
+}
+.ov-actions .te-btn {
+  border-color: var(--color-canvas-mist);
+  color: var(--color-canvas-mist);
+}
+.ov-actions .te-btn:hover {
+  background: var(--color-canvas-mist);
+  color: var(--color-ink-black);
+}
+
+.ov-section-title {
+  font-family: var(--font-te-20);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-weight: var(--font-weight-light);
+  color: var(--color-canvas-mist);
+  margin-bottom: var(--spacing-15);
+}
+
+.te-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--spacing-22);
+  row-gap: var(--spacing-33);
+}
+
+.te-cat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--card-padding);
+  padding-right: var(--spacing-22);
+  border-right: 1px solid var(--color-hairline);
+  min-width: 0;
+}
+.te-cat-card:nth-child(3n) {
+  border-right: 0;
+  padding-right: 0;
+}
+
+.te-cat-viewport {
+  background: var(--color-ink-black);
+  min-height: 120px;
+  padding: var(--spacing-15);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--color-hairline);
+}
+.te-cat-viewport.warn {
+  border-color: var(--color-amber);
+}
+
+.te-cat-num {
+  font-family: var(--font-te-40);
+  font-size: var(--text-heading-sm);
+  line-height: var(--leading-heading-sm);
+  font-weight: var(--font-weight-light);
+  color: var(--color-canvas-mist);
+}
+
+.ov-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--color-hairline);
+  border-bottom: 1px solid var(--color-hairline);
+  background: var(--color-ink-black);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+}
+.ov-table th, .ov-table td {
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 10px var(--spacing-15);
+  text-align: left;
+  font-weight: var(--font-weight-thin);
+  white-space: nowrap;
+}
+.ov-table th {
+  color: var(--color-graphite);
+  background: var(--color-carbon);
+}
+.ov-table tr:hover td {
+  background: var(--color-carbon-raised);
+}
+
+/* ── Bottom Carbon Footer Bar ── */
+.tmux-bar {
+  flex: 0 0 auto;
+  min-height: var(--spacing-33);
+  background: var(--color-carbon);
+  border-top: 1px solid var(--color-hairline);
+  padding: 0 var(--spacing-22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-15);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-thin);
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  user-select: none;
+}
+
+.tmux-left, .tmux-right {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-15);
+}
+
+.tmux-tab {
+  padding: 5px 4px;
+  color: var(--color-graphite);
+  border-bottom: 1px solid transparent;
+}
+.tmux-tab:hover {
+  color: var(--color-canvas-mist);
+}
+.tmux-tab.active {
+  color: var(--color-canvas-mist);
+  border-bottom-color: var(--color-canvas-mist);
+}
+
+.tmux-seg {
+  color: var(--color-graphite);
+  font-size: var(--text-caption);
+}
+.tmux-seg.amber {
+  color: var(--color-amber);
+}
+.tmux-seg.prefix-armed {
+  background: var(--color-amber);
+  color: var(--color-ink-black);
+  padding: 2px 8px;
+}
+
+/* ── Modals (Help Sheet & Amber Warning Shutdown) ── */
+.term-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  display: flex;
+  overflow-y: auto;
+  z-index: 50;
+  padding: var(--spacing-22);
+}
+
+.term-modal {
+  max-width: 680px;
+  width: 100%;
+  margin: auto;
+  background: var(--color-carbon);
+  border: 1px solid var(--color-canvas-mist);
+  padding: var(--spacing-33);
+  color: var(--color-canvas-mist);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-22);
+}
+
+.term-modal.amber-edge {
+  border-color: var(--color-amber);
+}
+
+.te-modal-title {
+  font-family: var(--font-te-20);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-weight: var(--font-weight-light);
+}
+
+.te-key-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--spacing-22);
+  border-top: 1px solid var(--color-hairline);
+}
+.te-key-k, .te-key-v {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.te-key-k {
+  font-family: var(--font-mono);
+  color: var(--color-canvas-mist);
+  white-space: nowrap;
+}
+.te-key-v {
+  color: var(--color-graphite);
+}
+
+.te-shutdown-modal {
+  max-width: 560px;
+  width: 100%;
+  margin: auto;
+  background: var(--color-amber);
+  color: var(--color-ink-black);
+  padding: var(--spacing-33);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-22);
+}
+
+.te-shutdown-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-22);
+}
+
+.te-shutdown-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-15);
+}
+
+/* ── Narrow / Mobile Viewport (<= 720px or body.vp-375) ── */
+body.vp-375 {
+  max-width: 375px;
+  margin: 0 auto;
+  border-left: 1px solid var(--color-hairline);
+  border-right: 1px solid var(--color-hairline);
+}
+body.vp-375, body.vp-375 html { overflow: hidden; height: 100%; }
+body.vp-375 .mux-app { height: 100vh; height: 100dvh; overflow: hidden; width: 100%; }
+body.vp-375 .te-nav { padding: 8px var(--spacing-15); gap: 8px; flex-wrap: wrap; }
+body.vp-375 .te-wordmark-meta { display: none; }
+body.vp-375 .te-nav-items { gap: 8px; }
+body.vp-375 .mux-stage { flex: 1 1 auto; min-height: 0; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+body.vp-375 .mux-split.dir-h, body.vp-375 .mux-split.dir-v { flex: 0 0 auto; width: 100%; min-width: 0; flex-direction: column !important; height: auto !important; }
+body.vp-375 .mux-slot { flex: 0 0 auto !important; width: 100% !important; min-width: 0; height: 240px; }
+body.vp-375 .mux-slot:has(> .mux-split) { height: auto !important; overflow: visible; }
+body.vp-375 .mux-slot:has(> .mux-pane > [data-diode-container="1"]) { height: auto !important; min-height: 330px; }
+body.vp-375 .mux-slot:has(> .mux-pane > [data-overview-container="1"]) { height: auto !important; min-height: 100%; }
+body.vp-375 .mux-divider { display: none; }
+body.vp-375 .pane-bar { flex-wrap: wrap; white-space: normal; padding: 4px var(--spacing-15); gap: 4px 10px; }
+body.vp-375 .pane-bar-left { flex: 1 1 140px; white-space: nowrap; }
+body.vp-375 .pane-bar-right { margin-left: auto; }
+body.vp-375 .pane-cwd { display: none; }
+body.vp-375 .diode-tui { padding: 10px var(--spacing-15); }
+body.vp-375 .ov-shell { padding: var(--spacing-22) var(--spacing-15); }
+body.vp-375 .te-grid-3 { grid-template-columns: 1fr; }
+body.vp-375 .te-cat-card { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--color-hairline); padding-bottom: var(--spacing-15); }
+body.vp-375 .circuit-grid { grid-template-columns: 1fr; }
+body.vp-375 .readout-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.vp-375 .gate-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.vp-375 .xray-row { grid-template-columns: 1fr; }
+body.vp-375 .tmux-bar { padding: 6px var(--spacing-15); flex-wrap: wrap; height: auto; }
+body.vp-375 .tmux-left, body.vp-375 .tmux-right { flex-wrap: wrap; gap: 4px 10px; }
+body.vp-375 .term-modal-backdrop { padding: var(--spacing-15); }
+body.vp-375 .term-modal { padding: var(--spacing-15); gap: var(--spacing-15); }
+body.vp-375 .te-shutdown-modal { padding: var(--spacing-22) var(--spacing-15); }
+body.vp-375 .te-key-grid { grid-template-columns: 1fr; }
+body.vp-375 .te-key-k { white-space: normal; padding: 6px 0 2px; border-bottom: 0; }
+body.vp-375 .te-key-v { padding: 0 0 8px; }
+
+@media (max-width: 720px) {
+  html, body { overflow: hidden; height: 100%; }
+  .mux-app { height: 100vh; height: 100dvh; overflow: hidden; width: 100%; }
+  .te-nav { padding: 8px var(--spacing-15); gap: 8px; flex-wrap: wrap; }
+  .te-wordmark-meta { display: none; }
+  .te-nav-items { gap: 8px; }
+  .mux-stage { flex: 1 1 auto; min-height: 0; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+  .mux-split.dir-h, .mux-split.dir-v { flex: 0 0 auto; width: 100%; min-width: 0; flex-direction: column !important; height: auto !important; }
+  .mux-slot { flex: 0 0 auto !important; width: 100% !important; min-width: 0; height: 240px; }
+  .mux-slot:has(> .mux-split) { height: auto !important; overflow: visible; }
+  .mux-slot:has(> .mux-pane > [data-diode-container="1"]) { height: auto !important; min-height: 330px; }
+  .mux-slot:has(> .mux-pane > [data-overview-container="1"]) { height: auto !important; min-height: 100%; }
+  .mux-divider { display: none; }
+  .pane-bar { flex-wrap: wrap; white-space: normal; padding: 4px var(--spacing-15); gap: 4px 10px; }
+  .pane-bar-left { flex: 1 1 140px; white-space: nowrap; }
+  .pane-bar-right { margin-left: auto; }
+  .pane-cwd { display: none; }
+  .diode-tui { padding: 10px var(--spacing-15); }
+  .ov-shell { padding: var(--spacing-22) var(--spacing-15); }
+  .te-grid-3 { grid-template-columns: 1fr; }
+  .te-cat-card { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--color-hairline); padding-bottom: var(--spacing-15); }
+  .circuit-grid { grid-template-columns: 1fr; }
+  .readout-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gate-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .xray-row { grid-template-columns: 1fr; }
+  .tmux-bar { padding: 6px var(--spacing-15); flex-wrap: wrap; height: auto; }
+  .tmux-left, .tmux-right { flex-wrap: wrap; gap: 4px 10px; }
+  .term-modal-backdrop { padding: var(--spacing-15); }
+  .term-modal { padding: var(--spacing-15); gap: var(--spacing-15); }
+  .te-shutdown-modal { padding: var(--spacing-22) var(--spacing-15); }
+  .te-key-grid { grid-template-columns: 1fr; }
+  .te-key-k { white-space: normal; padding: 6px 0 2px; border-bottom: 0; }
+  .te-key-v { padding: 0 0 8px; }
+}

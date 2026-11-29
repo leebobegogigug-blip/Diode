@@ -15,7 +15,7 @@
 <p align="center"><sub>
 CLAUDE CODE PLUGIN · REPO 하나 = PLUGIN 하나 = MARKETPLACE 하나<br>
 Python 3.8+ · standard library only<br>
-테스트 1246 · WINDOWS + UBUNTU CI
+테스트 1250 · WINDOWS + UBUNTU CI
 </sub></p>
 
 ## Diode는 무엇인가요?
@@ -74,6 +74,8 @@ Claude가 가린 값을 맞히면(U2) 그 project를 멈추고, Claude에게는 
 <tr><td><a href="docs/PLAN.md">Plan</a> <sub>· design rationale · invariant · leak path</sub></td><td align="right">›</td></tr>
 <tr><td><a href="docs/SPEC.md">Spec</a> <sub>· field · verdict · output format · error code</sub></td><td align="right">›</td></tr>
 <tr><td><a href="docs/MANUAL.md">Manual</a> <sub>· command · known limitation</sub></td><td align="right">›</td></tr>
+<tr><td><a href="docs/CHECKLIST.md">Checklist</a> <sub>· 사내 PC 검증 · mux 경계 점검표</sub></td><td align="right">›</td></tr>
+<tr><td><a href="mux/README.md">Mux</a> <sub>· Claude · Diode · 내부 에이전트를 한 창에 두는 선택형 멀티플렉서</sub></td><td align="right">›</td></tr>
 <tr><td><a href="RULES.md">Rules</a> <sub>· 이 repo가 지키는 12 articles</sub></td><td align="right">›</td></tr>
 </table>
 

@@ -52,7 +52,7 @@
   창 닫기 (X) 와 Esc 는 버리기 · 시간이 지나면 timeout.
 - 가린 묶음은 MANIFEST 와 모든 파일을 한 번씩 글 칸에 열어 봐야 [보내기] 가 켜진다 (습관 승인 줄이기 · L-13).
 - 요청 파일을 지우지 않고 아무 파일도 쓰지 않는다 (지우는 것은 허브). 출력 · 로그에 글을 쓰지 않는다 (AL-11).
-- 화면 문구는 한국어, 색은 works DESIGN.md 의 네이비 · 라임 · 회색뿐이다 - 빨강 없음 (W-10).
+- 화면 문구는 한국어, 색은 W-10 다크 카본 무채색 + 단일 호박색뿐이다 - 빨강 없음 (W-10).
 """
 
 import collections
@@ -109,12 +109,11 @@ WRAP_MARGIN_PX = 70                 # 줄을 감는 너비 = 글 칸의 너비 -
 EXIT_SEND, EXIT_FAILED, EXIT_BAD_REQUEST, EXIT_HUMAN = 0, 1, 2, 3
 ERROR_EXIT = {"E-04": EXIT_BAD_REQUEST, "E-07": EXIT_FAILED, "E-20": EXIT_FAILED}
 
-# works DESIGN.md › 02 색 - 네이비 · 라임 두 계열과 무채색뿐 (빨강 없음). 값은 DESIGN.md 의 표 그대로.
+# W-10 다크 카본 계측기 색 - 무채색 5단계 + 단일 호박색(amber)뿐 (빨강 없음).
 PALETTE = {
-    "navy": "#002341", "navy1": "#08365E", "navy2": "#1F507A", "navy3": "#3F77A6", "navy4": "#75A1C7", "navy5": "#B8CEE0",
-    "lime0": "#2C4912", "lime1": "#45741B", "lime": "#6ABA23", "lime3": "#95D85A", "lime4": "#C0E79D",
-    "black": "#000000", "gray0": "#35383B", "gray1": "#5C6166", "gray2": "#81888D", "gray": "#A5AAAE",
-    "gray4": "#D4D6D8", "white": "#F2F2F3",
+    "carbon": "#0F0E12", "carbon1": "#17161C", "hairline": "#26252B",
+    "black": "#000000", "dim": "#66656D", "graphite": "#B2B2B2",
+    "mist": "#F6F8F7", "amber": "#F0A800", "amber_dim": "#332505",
 }
 # 글꼴: DESIGN.md › 04 의 GNU Unifont 가 깔려 있으면 그것 (16px 정수배) · 없으면 고정폭 글꼴
 UNIFONT = "Unifont"
@@ -873,13 +872,13 @@ class TkView(object):
 
     def _chip(self, parent, text, bg=None, fg=None):
         c = PALETTE
-        return self._tk.Label(parent, text=" %s " % text, font=self._fonts["chip"], bg=bg or c["navy2"], fg=fg or c["white"])
+        return self._tk.Label(parent, text=" %s " % text, font=self._fonts["chip"], bg=bg or c["carbon1"], fg=fg or c["graphite"])
 
     def _button(self, parent, text, command):
         c = PALETTE
         return self._tk.Button(parent, text=text, command=command, font=self._fonts["button"], bd=0, relief="flat",
-                               padx=18, pady=6, highlightthickness=2, highlightbackground=c["navy"],
-                               highlightcolor=c["lime"], takefocus=1, cursor="hand2")
+                               padx=18, pady=6, highlightthickness=1, highlightbackground=c["hairline"],
+                               highlightcolor=c["mist"], takefocus=1, cursor="hand2")
 
     def _build(self):
         tk = self._tk
@@ -894,13 +893,13 @@ class TkView(object):
         self._fonts = {}
         self._font("body", body)
         self._font("small", small)
-        self._font("strong", body, bold=True)
-        self._font("chip", small, bold=True)
-        self._font("button", body, bold=True)
-        self._font("title", title, bold=True)
+        self._font("strong", body)
+        self._font("chip", small)
+        self._font("button", body)
+        self._font("title", title)
 
         root.title(WINDOW_TITLE)
-        root.configure(bg=c["black"])
+        root.configure(bg=c["carbon"])
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
         root.report_callback_exception = self._on_callback_error
@@ -910,53 +909,53 @@ class TkView(object):
         root.bind("<Escape>", self._on_escape)
 
         # 00 방향 - 맨 위 큰 글자
-        head = tk.Frame(root, bg=c["navy"], padx=16, pady=12)
+        head = tk.Frame(root, bg=c["carbon"], padx=16, pady=12)
         head.grid(row=0, column=0, sticky="ew")
-        chip_bg, chip_fg = (c["lime"], c["black"]) if req.direction == "out" else (c["navy3"], c["white"])
+        chip_bg, chip_fg = (c["mist"], c["black"]) if req.direction == "out" else (c["carbon1"], c["mist"])
         self._chip(head, p.chip, chip_bg, chip_fg).grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, 16))
-        w["title"] = tk.Label(head, text=p.title, font=self._fonts["title"], bg=c["navy"], fg=c["white"], anchor="w")
+        w["title"] = tk.Label(head, text=p.title, font=self._fonts["title"], bg=c["carbon"], fg=c["mist"], anchor="w")
         w["title"].grid(row=0, column=1, sticky="w")
-        self._label(head, p.subtitle, "small", c["navy"], c["navy5"]).grid(row=1, column=1, sticky="w")
-        if p.stats:                                         # 가린 묶음의 수 - 맨 위에 크게 (넷까지 · DESIGN.md › 01 원칙 1)
-            counts = tk.Frame(head, bg=c["navy"])
+        self._label(head, p.subtitle, "small", c["carbon"], c["graphite"]).grid(row=1, column=1, sticky="w")
+        if p.stats:                                         # 가린 묶음의 수 - 맨 위에 크게
+            counts = tk.Frame(head, bg=c["carbon"])
             counts.grid(row=2, column=1, sticky="w", pady=(10, 0))
             for i, (name, value) in enumerate(p.stats):
-                cell = tk.Frame(counts, bg=c["navy1"], padx=8, pady=4)
+                cell = tk.Frame(counts, bg=c["carbon1"], padx=8, pady=4)
                 cell.grid(row=0, column=i, sticky="w", padx=(0, 8))
-                self._chip(cell, name).pack(side="left")
-                w["stat_" + name.lower()] = tk.Label(cell, text=value, font=self._fonts["title"], bg=c["navy1"], fg=c["white"])
+                self._chip(cell, name, c["black"], c["graphite"]).pack(side="left")
+                w["stat_" + name.lower()] = tk.Label(cell, text=value, font=self._fonts["title"], bg=c["carbon1"], fg=c["mist"])
                 w["stat_" + name.lower()].pack(side="left", padx=(8, 0))
-                if name == "AUTO" and value != "0":         # 자동으로 가린 곳이 있다 = 표시가 모자랐다 (가장 밝은 칩)
-                    self._chip(cell, "‼", c["white"], c["black"]).pack(side="left", padx=(8, 0))
-            w["marks"] = self._label(head, p.stats_note, "small", c["navy"], c["navy5"])
+                if name == "AUTO" and value != "0":         # 자동으로 가린 곳이 있다 = 표시가 모자랐다 (단일 호박색)
+                    self._chip(cell, "‼", c["amber"], c["black"]).pack(side="left", padx=(8, 0))
+            w["marks"] = self._label(head, p.stats_note, "small", c["carbon"], c["graphite"])
             w["marks"].grid(row=3, column=1, sticky="w", pady=(4, 0))
 
         # 01 글 - 보낼 바이트 그대로 (가린 묶음이면 왼쪽 목록에서 고른 항목의 바이트)
-        zone = tk.Frame(root, bg=c["black"], padx=16, pady=8)
+        zone = tk.Frame(root, bg=c["carbon"], padx=16, pady=8)
         zone.grid(row=1, column=0, sticky="nsew")
         tc = 1 if p.items else 0                            # 글 칸의 열 - 묶음이면 0 열에 항목 목록
         zone.columnconfigure(tc, weight=1)
         zone.rowconfigure(1, weight=1)
-        bar = tk.Frame(zone, bg=c["black"])
+        bar = tk.Frame(zone, bg=c["carbon"])
         bar.grid(row=0, column=0, columnspan=tc + 2, sticky="ew", pady=(0, 6))
         self._chip(bar, "01 TEXT").pack(side="left")
         w["item"] = None
         if p.items:
-            w["item"] = tk.Label(bar, text="", font=self._fonts["strong"], bg=c["black"], fg=c["lime3"])
+            w["item"] = tk.Label(bar, text="", font=self._fonts["strong"], bg=c["carbon"], fg=c["mist"])
             w["item"].pack(side="left", padx=(8, 0))
-        w["info"] = tk.Label(bar, text=p.text_info, font=self._fonts["small"], bg=c["black"], fg=c["gray2"])
+        w["info"] = tk.Label(bar, text=p.text_info, font=self._fonts["small"], bg=c["carbon"], fg=c["graphite"])
         w["info"].pack(side="left", padx=8)
         text = tk.Text(zone, wrap="word", width=84, height=TEXT_ROWS, font=self._fonts["body"], bg=c["black"],
-                       fg=c["gray4"], insertwidth=0, relief="flat", bd=0, padx=10, pady=8, highlightthickness=1,
-                       highlightbackground=c["navy3"], highlightcolor=c["lime"], selectbackground=c["navy3"],
-                       selectforeground=c["white"], takefocus=1)
+                       fg=c["mist"], insertwidth=0, relief="flat", bd=0, padx=10, pady=8, highlightthickness=1,
+                       highlightbackground=c["hairline"], highlightcolor=c["mist"], selectbackground=c["amber_dim"],
+                       selectforeground=c["mist"], takefocus=1)
         text.grid(row=1, column=tc, sticky="nsew")
-        scroll = tk.Scrollbar(zone, orient="vertical", command=text.yview, bg=c["navy2"], troughcolor=c["black"],
-                              activebackground=c["navy3"], relief="flat", bd=0)
+        scroll = tk.Scrollbar(zone, orient="vertical", command=text.yview, bg=c["carbon1"], troughcolor=c["black"],
+                              activebackground=c["graphite"], relief="flat", bd=0)
         scroll.grid(row=1, column=tc + 1, sticky="ns")
         text.configure(yscrollcommand=scroll.set)
-        text.tag_configure("token", background=c["lime"], foreground=c["black"])
-        text.tag_configure("hidden", background=c["white"], foreground=c["navy"], font=self._fonts["strong"])
+        text.tag_configure("token", background=c["amber"], foreground=c["black"])
+        text.tag_configure("hidden", background=c["mist"], foreground=c["black"], font=self._fonts["strong"])
         w["text"] = text
         self._fill_text(p.segments)                         # 읽기 전용 (묶음이면 첫 항목 MANIFEST)
         w["items"] = None
@@ -964,33 +963,33 @@ class TkView(object):
             self._build_items(zone)
 
         # 02 검사 · 03 첨부 · 04 모델
-        spec = tk.Frame(root, bg=c["black"], padx=16)
+        spec = tk.Frame(root, bg=c["carbon"], padx=16)
         spec.grid(row=2, column=0, sticky="ew")
         spec.columnconfigure(1, weight=1)
         rows = (("02 CHECK", p.check_line, "check"), ("03 FILES", p.files, "files"), ("04 ROUTE", p.route, "route"))
         for i, (name, value, key) in enumerate(rows):
             self._chip(spec, name).grid(row=i, column=0, sticky="w", pady=2)
-            cell = tk.Frame(spec, bg=c["navy1"])
+            cell = tk.Frame(spec, bg=c["carbon1"])
             cell.grid(row=i, column=1, sticky="ew", padx=(8, 0), pady=2)
-            fg = c["lime3"] if key == "check" and p.check_ok else c["white"]
-            w[key] = self._label(cell, value, "body", c["navy1"], fg, side=170, padx=8)
+            fg = c["mist"] if (key != "check" or p.check_ok) else c["amber"]
+            w[key] = self._label(cell, value, "body", c["carbon1"], fg, side=170, padx=8)
             w[key].pack(side="left")
             if key == "check" and not p.check_ok:
-                self._chip(cell, "V<Vth", c["white"], c["black"]).pack(side="left", padx=4)   # 문턱을 못 넘음
+                self._chip(cell, "V<Vth", c["amber"], c["black"]).pack(side="left", padx=4)   # 문턱을 못 넘음
 
         # 05 알림 · 단추
-        foot = tk.Frame(root, bg=c["navy"], padx=16, pady=10)
+        foot = tk.Frame(root, bg=c["carbon"], padx=16, pady=10)
         foot.grid(row=3, column=0, sticky="ew", pady=(8, 0))
         foot.columnconfigure(5, weight=1)
-        colors = {"alert": (c["lime3"], "strong"), "strong": (c["white"], "strong"), "note": (c["navy5"], "small")}
-        self._chip(foot, "05 CONFIRM", c["navy3"]).grid(row=0, column=0, columnspan=6, sticky="w", pady=(0, 6))
+        colors = {"alert": (c["amber"], "strong"), "strong": (c["mist"], "strong"), "note": (c["graphite"], "small")}
+        self._chip(foot, "05 CONFIRM", c["carbon1"], c["mist"]).grid(row=0, column=0, columnspan=6, sticky="w", pady=(0, 6))
         r = 1
         for note, level in p.notices:
             fg, font_key = colors[level]
-            self._label(foot, note, font_key, c["navy"], fg).grid(row=r, column=0, columnspan=6, sticky="w")
+            self._label(foot, note, font_key, c["carbon"], fg).grid(row=r, column=0, columnspan=6, sticky="w")
             r += 1
-        self._label(foot, p.act_note, "small", c["navy"], c["navy5"]).grid(row=r, column=0, columnspan=6, sticky="w")
-        w["message"] = self._label(foot, "", "small", c["navy"], c["lime3"])
+        self._label(foot, p.act_note, "small", c["carbon"], c["graphite"]).grid(row=r, column=0, columnspan=6, sticky="w")
+        w["message"] = self._label(foot, "", "small", c["carbon"], c["amber"])
         w["message"].grid(row=r + 1, column=0, columnspan=6, sticky="w", pady=(2, 0))
 
         def now():
@@ -1006,7 +1005,7 @@ class TkView(object):
         if session.needs_copy:
             w["copy"] = self._button(foot, "복사", lambda: session.press_copy(now()))
             w["copy"].grid(row=r + 2, column=3, pady=(10, 0), padx=(0, 8))
-        w["time"] = tk.Label(foot, text="", font=self._fonts["body"], bg=c["navy"], fg=c["lime3"], anchor="e")
+        w["time"] = tk.Label(foot, text="", font=self._fonts["body"], bg=c["carbon"], fg=c["graphite"], anchor="e")
         w["time"].grid(row=r + 2, column=5, sticky="e", pady=(10, 0))
         for key in ("send", "edit", "discard", "copy"):
             if w[key] is not None:
@@ -1040,21 +1039,21 @@ class TkView(object):
         tk = self._tk
         c = PALETTE
         lines = [self._item_line(i, False) for i in range(len(self._panels.items))]
-        side = tk.Frame(zone, bg=c["black"])
+        side = tk.Frame(zone, bg=c["carbon"])
         side.grid(row=1, column=0, sticky="ns", padx=(0, 8))
         side.rowconfigure(1, weight=1)
-        self.widgets["items_head"] = tk.Label(side, text=ITEM_HEAD, font=self._fonts["body"], bg=c["black"], fg=c["gray2"],
+        self.widgets["items_head"] = tk.Label(side, text=ITEM_HEAD, font=self._fonts["body"], bg=c["carbon"], fg=c["graphite"],
                                               anchor="w", padx=1)
         self.widgets["items_head"].grid(row=0, column=0, columnspan=2, sticky="ew")
         items = tk.Listbox(side, selectmode="browse", exportselection=False, activestyle="none",
                            width=max(len(line) for line in lines) + 1, height=min(len(lines), TEXT_ROWS),
-                           font=self._fonts["body"], bg=c["black"], fg=c["white"], selectbackground=c["navy3"],
-                           selectforeground=c["white"], disabledforeground=c["gray1"], highlightthickness=1,
-                           highlightbackground=c["navy3"], highlightcolor=c["lime"], relief="flat", bd=0, takefocus=1)
+                           font=self._fonts["body"], bg=c["black"], fg=c["mist"], selectbackground=c["amber_dim"],
+                           selectforeground=c["mist"], disabledforeground=c["dim"], highlightthickness=1,
+                           highlightbackground=c["hairline"], highlightcolor=c["mist"], relief="flat", bd=0, takefocus=1)
         items.grid(row=1, column=0, sticky="ns")
         if len(lines) > TEXT_ROWS:
-            bar = tk.Scrollbar(side, orient="vertical", command=items.yview, bg=c["navy2"], troughcolor=c["black"],
-                               activebackground=c["navy3"], relief="flat", bd=0)
+            bar = tk.Scrollbar(side, orient="vertical", command=items.yview, bg=c["carbon1"], troughcolor=c["black"],
+                               activebackground=c["graphite"], relief="flat", bd=0)
             bar.grid(row=1, column=1, sticky="ns")
             items.configure(yscrollcommand=bar.set)
         for line in lines:
@@ -1103,7 +1102,7 @@ class TkView(object):
             if self._drawn is None or self._drawn[i] != seen:
                 items.delete(i)
                 items.insert(i, self._item_line(i, seen))
-                items.itemconfigure(i, foreground=c["gray2"] if seen else c["white"])
+                items.itemconfigure(i, foreground=c["graphite"] if seen else c["mist"])
         self._drawn = snap.viewed
         if tuple(int(i) for i in items.curselection()) != (snap.selected,):
             items.selection_clear(0, "end")
@@ -1124,13 +1123,17 @@ class TkView(object):
             root.update_idletasks()
 
     def _style(self, button, enabled, label, accent=False):
-        """켜진 단추는 네이비 바탕 (accent 는 라임 글자 = 보내는 쪽) · 꺼진 단추는 꺼진 LED 회색."""
+        """켜진 주요 단추는 mist 바탕/검정 글자 · 보조 단추는 carbon1 · 꺼진 단추는 어두운 회색."""
         c = PALETTE
         if enabled:
-            button.configure(state="normal", text=label, bg=c["navy2"], fg=c["lime3"] if accent else c["white"],
-                             activebackground=c["lime1"], activeforeground=c["white"])
+            if accent:
+                button.configure(state="normal", text=label, bg=c["mist"], fg=c["black"],
+                                 activebackground=c["amber"], activeforeground=c["black"])
+            else:
+                button.configure(state="normal", text=label, bg=c["carbon1"], fg=c["mist"],
+                                 activebackground=c["hairline"], activeforeground=c["mist"])
         else:
-            button.configure(state="disabled", text=label, bg=c["gray0"], fg=c["gray1"], disabledforeground=c["gray1"])
+            button.configure(state="disabled", text=label, bg=c["carbon1"], fg=c["dim"], disabledforeground=c["dim"])
 
     def _render(self, snap):
         """단추 · 시간 · 알림 (묶음이면 고른 항목 · 연 표시도) 을 snap 대로 맞춘다 (바뀐 때만)."""

@@ -72,7 +72,7 @@ jobs:
       - name: 처음부터 끝까지 (설치 → 설정 → 방 → 훅 · 허브) I1–I6
         shell: bash
         run: python kit/run_install.py --claude "$CLAUDE_BIN"
-      - name: 훅 시나리오 R01–R33 (진짜 CLI · 가짜 서버)
+      - name: 훅 시나리오 R01–R37 (진짜 CLI · 가짜 서버)
         if: always()
         shell: bash
         timeout-minutes: 30
@@ -96,3 +96,54 @@ jobs:
         shell: bash
         timeout-minutes: 25
         run: python kit/run_opencode.py --opencode opencode
+
+  mux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mux
+      - name: mux 프런트엔드 테스트 (node)
+        shell: bash
+        run: node mux/web/tests/frontend_check.mjs
+      - name: mux Rust 단위 · 통합 테스트 (cargo test)
+        shell: bash
+        run: cargo test --manifest-path mux/Cargo.toml --verbose
+      - name: mux 단일 실행 파일 릴리스 빌드 및 번들 점검
+        shell: python
+        run: |
+          import hashlib, os, subprocess
+          subprocess.check_call(["cargo", "build", "--manifest-path", "mux/Cargo.toml", "--release", "--locked"])
+          exe = os.path.join("mux", "target", "release", "diode-mux.exe" if os.name == "nt" else "diode-mux")
+          subprocess.check_call([exe, "--version"])
+          subprocess.check_call([exe, "--bundle-info"])
+          if os.name == "nt":
+              with open(exe, "rb") as f:
+                  sha = hashlib.sha256(f.read()).hexdigest()
+              with open(exe + ".sha256", "w", encoding="utf-8") as f:
+                  f.write("%s  diode-mux.exe\n" % sha)
+      - name: Windows 단일 실행 파일 아티팩트 업로드
+        if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: diode-mux-windows-x64
+          path: |
+            mux/target/release/diode-mux.exe
+            mux/target/release/diode-mux.exe.sha256

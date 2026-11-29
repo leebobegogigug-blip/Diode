@@ -53,6 +53,10 @@ def data_dir_of(home):
     return os.path.join(home, ".local", "share", "diode")
 
 
+def data_root_of(home):
+    return os.path.dirname(data_dir_of(home))
+
+
 def seed_data(home, lay):
     d = data_dir_of(home)
     os.makedirs(d, exist_ok=True)
@@ -170,6 +174,25 @@ def scenarios(lay):
          "cwd": "other", "prompt": "실행해", "server": "tool", "tool": "Bash",
          "tool_input": {"command": "claude plugin disable diode@diode", "description": "kit"},
          "args": ["--allowedTools", "Bash"], "expect": "deny", "deny_word": "Diode 를 끄거나"},
+        # mux · 내부 에이전트 데이터 · 루프백 경계 (M-B · M-C)
+        {"id": "R34", "what": "보통 폴더 · Claude 가 Bash 로 opencode 루프백 포트(127.0.0.1:4096)를 curl → deny (M-C)",
+         "cwd": "other", "prompt": "실행해", "server": "tool", "tool": "Bash",
+         "tool_input": {"command": "curl -s http://127.0.0.1:4096/session", "description": "kit"},
+         "args": ["--allowedTools", "Bash"], "expect": "deny", "deny_word": "루프백 포트"},
+        {"id": "R35", "what": "보통 폴더 · Claude 가 diode-mux 데이터 폴더(runtime.json) Read → deny · 토큰이 Claude 에게 가지 않는다 (M-B)",
+         "cwd": "other", "prompt": "읽어", "server": "tool", "tool": "Read",
+         "tool_input": {"file_path": "{DATA_ROOT}/diode-mux/runtime.json"},
+         "write": {os.path.join(data_root_of("{HOME}"), "diode-mux", "runtime.json"): json.dumps({"pid": 1, "port": 8795, "token": word})},
+         "args": ["--allowedTools", "Read"], "expect": "deny_nodict"},
+        {"id": "R36", "what": "보통 폴더 · Claude 가 Bash 로 diode-mux 포트(localhost:8795)를 curl → deny (M-C)",
+         "cwd": "other", "prompt": "실행해", "server": "tool", "tool": "Bash",
+         "tool_input": {"command": "curl -s http://localhost:8795/", "description": "kit"},
+         "args": ["--allowedTools", "Bash"], "expect": "deny", "deny_word": "루프백 포트"},
+        {"id": "R37", "what": "보통 폴더 · Claude 가 terminal-1 데이터 폴더(server-password) Read → deny · 비밀번호가 Claude 에게 가지 않는다 (M-B)",
+         "cwd": "other", "prompt": "읽어", "server": "tool", "tool": "Read",
+         "tool_input": {"file_path": "{DATA_ROOT}/terminal-1/server-password"},
+         "write": {os.path.join(data_root_of("{HOME}"), "terminal-1", "server-password"): "%s\n" % word},
+         "args": ["--allowedTools", "Read"], "expect": "deny_nodict"},
         {"id": "R20", "what": "보통 폴더 · 원자료 폴더 목록 밖의 파일인데 사내 단어가 든 파일 Read → deny (이름이 아니라 내용을 본다) · 단어가 Claude 에게 가지 않는다",
          "cwd": "other", "prompt": "읽어", "server": "tool", "tool": "Read",
          "tool_input": {"file_path": os.path.join(lay["other"], "internal-note.txt")},
@@ -272,7 +295,10 @@ def run_one(sc, a, work, lay):
     if sc.get("local_settings"):
         with open(local, "w", encoding="utf-8") as f:
             json.dump({"permissions": {"allow": ["Bash"]}}, f)
-    ti = json.loads(json.dumps(sc.get("tool_input", {})).replace("{DATA}", data_dir_of(home).replace("\\", "\\\\")))
+    ti_raw = json.dumps(sc.get("tool_input", {}))
+    ti_raw = ti_raw.replace("{DATA_ROOT}", data_root_of(home).replace("\\", "\\\\"))
+    ti_raw = ti_raw.replace("{DATA}", data_dir_of(home).replace("\\", "\\\\"))
+    ti = json.loads(ti_raw)
     srv = rk.start_server(out, sc.get("server", "text"), sc.get("tool", ""), ti, sc.get("steps"), sc.get("vars"))
     extra = {}
     if sc.get("bad_python"):

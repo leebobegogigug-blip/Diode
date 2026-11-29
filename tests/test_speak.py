@@ -750,10 +750,14 @@ def _is_environ(node):
 
 
 def color_ok(r, g, b):
-    if (max(r, g, b) - min(r, g, b)) / 255 < 0.10:
+    hi, lo = max(r, g, b), min(r, g, b)
+    if (hi - lo) / 255.0 < 0.08:
         return True
-    hue = int(round(colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[0] * 360))
-    return 190 <= hue <= 230 or 75 <= hue <= 110
+    h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    hue = int(round(h * 360)) % 360
+    if v <= 0.20 and s <= 0.30 and 230 <= hue <= 285:
+        return True
+    return 35 <= hue <= 50
 
 
 class TestNoWayAround(unittest.TestCase):
@@ -854,6 +858,8 @@ class TestNoWayAround(unittest.TestCase):
         ast.parse(open(os.path.abspath(__file__), encoding="utf-8").read(), feature_version=(3, 8))
         src = _source()
         self.assertEqual(re.findall(r"#[0-9A-Fa-f]{6}\b", src), [])
+        for bad in ((220, 38, 38), (251, 113, 133), (0, 35, 65), (106, 186, 35)):
+            self.assertFalse(color_ok(*bad), bad)
         for name, value in speak.PALETTE.items():
             self.assertTrue(color_ok(*(int(value[i:i + 2], 16) for i in (1, 3, 5))), name)
         banned = {"red", "orange", "yellow", "pink", "purple", "magenta", "brown", "crimson", "tomato", "gold", "violet"}
@@ -953,7 +959,7 @@ class TestRealWindow(Base):
         self.assertEqual(self.shown("sealed"), text)
         ranges = self.w["sealed"].tag_ranges("token")
         self.assertEqual(len(ranges) // 2, 2)
-        self.assertEqual(self.w["sealed"].tag_cget("token", "background").lower(), confirm.PALETTE["lime"].lower())
+        self.assertEqual(self.w["sealed"].tag_cget("token", "background").lower(), confirm.PALETTE["amber"].lower())
         self.assertEqual(self.w["check"]["text"], "DIODE V>Vth 통과")
         self.assertEqual(str(self.w["copy"]["state"]), "normal")
         self.w["copy"].invoke()

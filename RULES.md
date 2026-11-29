@@ -37,8 +37,8 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 
 | 조항 | works의 조항 | 이 저장소 적용 기준 |
 |---|---|---|
-| W-01 | 폴더 = 앱 = 명령 | **변경** — 저장소 하나 = 플러그인 하나 = 마켓플레이스 하나 |
-| W-02 | 의존성 0 | 채택 — 더 엄격하게 적용 (선택 기능용 외부 패키지도 없음) |
+| W-01 | 폴더 = 앱 = 명령 | **변경** — 저장소 하나 = 플러그인 하나 = 마켓플레이스 하나 (`mux/` 별도 실행 파일은 플러그인이 싣지 않음) |
+| W-02 | 의존성 0 | 채택 — 플러그인 실행 코드는 표준 라이브러리만 (예외: `mux/` 별도 실행 파일 · 사용자 결정 2026-11-29) |
 | W-03 | 내 PC에서만 | 채택 |
 | W-04 | 비밀은 어디에도 찍지 않는다 | 채택 — 사내 단어 사전도 비밀로 취급 |
 | W-05 | 사용자 원문은 메모리에만 | 채택 — 원문 · 가명 표는 메모리에만 유지 |
@@ -46,7 +46,7 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 | W-07 | 바꾸기 전에 보여 준다 | 채택 — 전송 승인 창(confirm window)이 전부 |
 | W-08 | 설치는 에이전트가, 되돌릴 수 있게 | 채택 — 플러그인 설치 절차 · 설치 경로 준수 |
 | W-09 | 이름을 바꾸면 데려간다 | 채택 — 공개 후에는 `diode` 이름을 바꾸지 않음 |
-| W-10 | 디자인은 하나 | 채택 — works `DESIGN.md`는 링크로만 참조 |
+| W-10 | 디자인은 하나 | **변경** — 소형 하드웨어 계측기 다크 카본 규격(무채색 + 단일 호박색 · 빨강 금지 · 사용자 결정 2026-11-29) · 문서 구성은 works `DESIGN.md` 참조 |
 | W-11 | 약속은 CI가 지킨다 | 채택 + 자체 검증 스크립트 |
 | W-12 | 공개 저장소다 | 채택 |
 | S-01 | 이름 | **변경** — 번호 없이 사용 |
@@ -64,7 +64,8 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 - 필수 파일: `README.md` · `INSTALL.md` · `docs/MANUAL.md` · `docs/INHOUSE.md` · `RULES.md` · `AGENTS.md` · `tests/` · `.gitignore` · `.gitattributes` · `.github/workflows/diode.yml` · `.claude-plugin/plugin.json`. 자체 검증 스크립트가 이를 확인합니다.
 - `.claude-plugin/plugin.json`과 `marketplace.json`(있다면 `.mcp.json` · `hooks/hooks.json`도)은 유효한 JSON이어야 하고 이름이 `diode`여야 합니다. `claude plugin validate`가 경고 없이 통과해야 합니다.
 - 플러그인 최상위 폴더에 `bin/`을 두지 않습니다. `bin/`은 Bash의 PATH에 올라가며, claude.ai와 Cowork는 `bin/`이 있는 플러그인을 설치하지 않기 때문입니다. 최상위 폴더에 `CLAUDE.md`도 두지 않습니다(`claude plugin validate`가 경고를 냅니다). 플러그인 지침은 스킬(`SKILL.md`)에 둡니다.
-- 다른 도구(Terminal-1 등)와는 외부로 열어 둔 읽기 전용 상태 명령(`--status --json`, `format`으로 형식 버전 명시)으로만 주고받습니다. 서로의 코드를 import하지 않으며, 상대가 모르는 `format`이면 차단하는 방향으로 동작합니다(AL-03).
+- 다른 도구(Terminal-1 · `diode-mux` 등)와는 외부로 열어 둔 읽기 전용 상태 명령(`--status --json`, `format`으로 형식 버전 명시)으로만 주고받습니다. 서로의 코드를 import하지 않으며, 상대가 모르는 `format`이면 차단하는 방향으로 동작합니다(AL-03).
+- `mux/` 하위 폴더에는 로컬 브라우저 멀티플렉서(`diode-mux`) 독립 Cargo 프로젝트를 둡니다(사용자 결정 · 2026-11-29). 플러그인(`.claude-plugin/` · `hooks/` · `.mcp.json` · `diode.py` · `diodelib/`)은 `mux/`를 싣지 않습니다.
 
 이유: hook · hub · 커맨드가 한 묶음으로 함께 설치되어야 스킬 문구만 덩그러니 남는 상황을 막을 수 있습니다(AL-09).
 
@@ -73,6 +74,7 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 - 선택 기능이라 하더라도 실행 코드에서 외부 패키지를 import하지 않습니다(함수 내부나 `try` 블록 안도 동일). 검증 스크립트가 이런 import까지 검사합니다.
 - 한국어 고유명사를 찾는 ML 모델 등은 넣지 않고, 대신 사내 LLM의 2차 판정(D7)을 활용합니다.
 - 개발 도구(`tests/` · `tools/`)에서는 외부 패키지를 쓸 수 있습니다(예: 스키마 테스트용 `jsonschema`). 단, 실행 경로에서는 import하지 않습니다.
+- **예외 — `mux/` 하위 폴더**(사용자 결정 · 2026-11-29): 플러그인 실행 코드는 표준 라이브러리만 사용하며, `mux/`(`diode-mux`)는 별도 실행 파일이고 플러그인이 싣지 않습니다. `mux/`는 Rust 크레이트와 빌드 시점 번들 자산(`@xterm/xterm` · `esbuild`)을 사용합니다.
 
 이유: 보안 도구는 외부 부품에 의존하지 않는 편이 유리합니다. 서드파티 패키지에 악성 코드가 섞여 들어오는 공급망 공격 위험을 줄일 수 있습니다.
 
@@ -110,14 +112,14 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 - 부득이하게 이름을 바꿔야 한다면 첫 실행 시 이전 이름의 데이터 · 설정 · 마켓플레이스 등록을 새 이름 쪽으로 자동 이관합니다. 기존 파일을 덮어쓰지 않으며, 양쪽 모두 존재하면 사용자가 선택하도록 합니다.
 
 ### W-10 디자인은 하나
-- 승인 창과 문서 이미지는 works의 [DESIGN.md](https://github.com/leebobegogigug-blip/Works/blob/13e56a0a5801da56dc18523363cd219ebf6d2e21/docs/DESIGN.md)를 따릅니다. 색상은 네이비와 라임 두 계열만 쓰고 나머지는 무채색(회색 계열)을 사용합니다. **빨강은 쓰지 않습니다.** 걸린 항목을 강조할 때는 라임 · 네이비 · 글씨 굵기를 활용합니다.
+- 승인 창 · 정책 창 · 말 봉인 창과 `mux/` 화면은 소형 하드웨어 계측기(Teenage Engineering 류) 다크 카본 규격을 따릅니다(사용자 결정 · 2026-11-29). 표면과 글자는 카본 다크 무채색 계열만 쓰고, 유채색은 보류 · 차단 · 경고 · 가명 토큰을 알리는 단일 호박색(amber) 하나만 사용합니다. **빨강은 쓰지 않습니다.** 모서리 둥글기 · 그림자 · 그라데이션을 두지 않고 직선 구분선으로 구획하며, 문서 구성 원칙은 works의 [DESIGN.md](https://github.com/leebobegogigug-blip/Works/blob/13e56a0a5801da56dc18523363cd219ebf6d2e21/docs/DESIGN.md)를 참조합니다.
 - **예외 — README 대표 그림 한 장**(`docs/img/diode-banner.png`): 설명용 일러스트이므로 위 색상 규칙의 예외로 둡니다(사용자 결정 · 2026-11-06). 이 한 장에만 적용되는 예외이며, 승인 창 · 도표 · 새 그림은 규칙을 그대로 따릅니다. 그림을 교체할 때도 같은 위치를 쓰되 README의 "각 제품의 공식 그림이 아니다" 고지는 유지합니다.
-- 이 저장소의 문서는 색상 팔레트 값이나 원칙을 복사하지 않고 위 링크로만 참조합니다(고정 커밋 SHA 사용). 검사기는 색상을 판별하지 못하므로 리뷰 시 눈으로 확인합니다.
+- 이 저장소의 일반 문서는 works `DESIGN.md` 원문을 복사하지 않고 위 고정 커밋 링크로만 참조합니다. 자체 검증 스크립트는 색상을 판별하지 못하므로 화면 테스트와 리뷰에서 함께 확인합니다.
 - 모든 문서는 중학생이 읽어도 이해할 수 있게 씁니다: 존댓말 · 짧은 문장 · 일상적인 설명문([DESIGN.md › 06](https://github.com/leebobegogigug-blip/Works/blob/13e56a0a5801da56dc18523363cd219ebf6d2e21/docs/DESIGN.md#06-문서와-말투)). 어려운 용어는 처음 나올 때 풀어 씁니다. 규칙 문서(RULES · AGENTS · SPEC · PLAN · INHOUSE)도 동일하며, 단 의미 · 번호 · 숫자 · 명령어는 쉽게 쓰려고 임의로 바꾸지 않습니다(사용자 결정). 예외: README는 고지문까지 평서문으로 짧게 쓰고 기술 명사(raw data · hook · junction · sealed report 등)는 영어로, 일상 명사는 한국어로 씁니다(사용자 결정 · 2026-11-07).
 - 문체의 세부 기준(띄어쓰기 · 말끝 · 낱말 · 바꾸지 않는 것)은 [docs/STYLE.md](docs/STYLE.md)를 따릅니다(사용자 결정 · 2026-11-28).
 
 ### W-11 약속은 CI가 지킨다
-- `.github/workflows/diode.yml`이 모든 push와 PR에서 Windows + Ubuntu × 최소(3.8) · 최신(3.13) Python 조합으로 `python -m unittest discover -s tests`와 `tools/diode_check.py --strict`를 실행합니다.
+- `.github/workflows/diode.yml`이 모든 push와 PR에서 Windows + Ubuntu × 최소(3.8) · 최신(3.13) Python 조합으로 `python -m unittest discover -s tests`와 `tools/diode_check.py --strict`를 실행하며, `mux/` job에서 Windows + Ubuntu 조합으로 `cargo test`와 `node web/tests/frontend_check.mjs`를 실행합니다.
 - 테스트는 표준 라이브러리 `unittest`로 작성합니다. 외부 서비스(Claude · 사내 LLM · opencode)는 모의(mock) 서버로 대체합니다. 카나리아 테스트(G1)가 외부로 나가는 바이트에 원자료가 섞이지 않는지 검증합니다.
 - works 검사기가 이 저장소를 보지 않으므로, 자체 검증 스크립트 `tools/diode_check.py`가 다음 항목을 확인합니다: 의존성 0 · `0.0.0.0` 바인딩 · 비밀 흔적 · 필수 파일 · README의 테스트 수 · 사설 IP 주소 · 외부 CDN · 플러그인 파일(선택적으로 사내 단어 목록 검사).
 - README에 적는 숫자와 사양(최소 Python 버전 · 테스트 수)은 CI나 검증 스크립트가 직접 확인할 수 있는 값만 적습니다. 문서의 모든 수치는 직접 실행해 얻은 값만 기록합니다.
