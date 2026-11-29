@@ -1,0 +1,563 @@
+/* ── diode-mux: Pure Zero-Radius Monospace Terminal & tmux Design System ── */
+:root {
+  --bg: #080a0d;
+  --bg-pane: #090c10;
+  --bg-hdr: #0d1219;
+  --bg-bar: #0b1017;
+  --bg-cell: #0c121a;
+  --line: #1f2b3a;
+  --line-dim: #151e29;
+
+  --fg: #e2e8f0;
+  --fg-dim: #8b9bb0;
+  --fg-muted: #55657a;
+
+  --cyan: #22d3ee;
+  --cyan-bg: #082832;
+  --violet: #c084fc;
+  --violet-bg: #231338;
+  --amber: #fbbf24;
+  --amber-bg: #2d2007;
+  --emerald: #34d399;
+  --emerald-bg: #08291f;
+  --crimson: #fb7185;
+  --crimson-bg: #320c17;
+
+  --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "SF Mono", "D2Coding", Menlo, ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0 !important;
+  cursor: pointer;
+}
+
+.mux-app {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background: var(--bg);
+}
+
+/* ── Main Split Stage ── */
+.mux-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  background: var(--bg);
+}
+
+.mux-split {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.mux-split.dir-h { flex-direction: row; }
+.mux-split.dir-v { flex-direction: column; }
+
+.mux-slot {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mux-divider {
+  flex: 0 0 3px;
+  background: var(--line);
+  position: relative;
+  z-index: 5;
+}
+.mux-divider.dir-h { cursor: col-resize; }
+.mux-divider.dir-v { cursor: row-resize; }
+.mux-divider:hover, .mux-divider.dragging {
+  background: var(--cyan);
+}
+
+/* ── Individual Terminal Pane ── */
+.mux-pane {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-pane);
+  border: 1px solid var(--line-dim);
+}
+
+.mux-pane.focused[data-role="claude"] { border-color: var(--cyan); }
+.mux-pane.focused[data-role="diode"] { border-color: var(--violet); }
+.mux-pane.focused[data-role="opencode"] { border-color: var(--amber); }
+.mux-pane.focused[data-role="shell"] { border-color: var(--emerald); }
+.mux-pane.focused[data-role="overview"] { border-color: var(--emerald); }
+
+.pane-bar {
+  flex: 0 0 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px;
+  background: var(--bg-hdr);
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pane-bar-left, .pane-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pane-idx {
+  padding: 0 5px;
+  font-weight: 700;
+  background: var(--line);
+  color: var(--fg);
+}
+.mux-pane.focused[data-role="claude"] .pane-idx { background: var(--cyan); color: #041217; }
+.mux-pane.focused[data-role="diode"] .pane-idx { background: var(--violet); color: #12061c; }
+.mux-pane.focused[data-role="opencode"] .pane-idx { background: var(--amber); color: #191102; }
+.mux-pane.focused[data-role="shell"] .pane-idx,
+.mux-pane.focused[data-role="overview"] .pane-idx { background: var(--emerald); color: #031710; }
+
+.pane-cwd {
+  color: var(--fg-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tbtn {
+  padding: 0 4px;
+  color: var(--fg-dim);
+  border: 1px solid transparent;
+}
+.tbtn:hover {
+  color: var(--fg);
+  border-color: var(--fg-muted);
+  background: #141d29;
+}
+.tbtn.active {
+  color: #06120e;
+  background: var(--emerald);
+  font-weight: 700;
+}
+.tbtn.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
+.tbtn.danger:hover { color: #fff; background: var(--crimson); border-color: var(--crimson); }
+
+.pane-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.xterm-mount {
+  width: 100%;
+  height: 100%;
+  padding: 3px 4px;
+  background: var(--bg);
+}
+.xterm-mount .xterm { height: 100%; }
+
+.pty-exit-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 4px 8px;
+  background: var(--amber-bg);
+  border-top: 1px solid var(--amber);
+  color: var(--amber);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  z-index: 4;
+}
+
+/* ── DIODE Airlock Terminal Instrument Pane ── */
+.diode-tui {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 8px 10px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.diode-tui > * {
+  flex-shrink: 0;
+}
+
+.dt-keybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 5px;
+  background: var(--bg-bar);
+  border: 1px solid var(--line);
+}
+
+.dt-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.kcap {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  background: #0f1620;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.kcap:hover { color: var(--fg); border-color: var(--fg-dim); }
+.kcap.on-cyan { background: var(--cyan-bg); color: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+.kcap.on-emerald { background: var(--emerald-bg); color: var(--emerald); border-color: var(--emerald); font-weight: 700; }
+.kcap.on-amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber); font-weight: 700; }
+.kcap.on-crimson { background: var(--crimson-bg); color: var(--crimson); border-color: var(--crimson); font-weight: 700; }
+.kcap.on-violet { background: var(--violet-bg); color: var(--violet); border-color: var(--violet); font-weight: 700; }
+
+.dt-banner {
+  padding: 4px 7px;
+  border: 1px solid var(--emerald);
+  background: var(--emerald-bg);
+  color: var(--emerald);
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dt-banner.amber { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
+.dt-banner.crimson { border-color: var(--crimson); background: var(--crimson-bg); color: var(--crimson); }
+.dt-banner.violet { border-color: var(--violet); background: var(--violet-bg); color: var(--violet); }
+
+.dt-sect-head {
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 11px;
+}
+.dt-sect-head b {
+  color: var(--fg);
+  background: #162231;
+  padding: 0 4px;
+}
+
+/* 3-Column Box-Drawn PN-Junction Circuit */
+.circuit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 4px;
+  align-items: stretch;
+}
+
+.cnode {
+  border: 1px solid var(--line);
+  background: var(--bg-cell);
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+}
+.cnode.anode { border-color: rgba(34, 211, 238, 0.65); }
+.cnode.chamber { border-color: rgba(192, 132, 252, 0.7); background: #0d0f1a; }
+.cnode.chamber.blocked { border-color: var(--crimson); background: #1a0b12; }
+.cnode.cathode { border-color: rgba(251, 191, 36, 0.65); }
+
+.rail-strip {
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  background: #07090d;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.rail-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.readout-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.rcell {
+  border: 1px solid var(--line);
+  background: var(--bg-cell);
+  padding: 4px 6px;
+  min-width: 0;
+}
+.rcell-lbl { color: var(--fg-muted); font-size: 10px; }
+.rcell-val { font-size: 14px; font-weight: 700; }
+
+/* X-Ray Monospace Table */
+.xray-table {
+  border: 1px solid var(--line);
+  background: #070a0e;
+  display: flex;
+  flex-direction: column;
+}
+.xray-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line-dim);
+  font-size: 11px;
+}
+.xray-row:last-child { border-bottom: 0; }
+
+.chip {
+  display: inline-block;
+  padding: 0 4px;
+  font-weight: 700;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.chip.cyan { background: var(--cyan-bg); color: var(--cyan); border: 1px solid rgba(34,211,238,0.5); }
+.chip.violet { background: var(--violet-bg); color: var(--violet); border: 1px solid rgba(192,132,252,0.5); }
+.chip.amber { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(251,191,36,0.55); }
+.chip.emerald { background: var(--emerald-bg); color: var(--emerald); border: 1px solid rgba(52,211,153,0.55); }
+.chip.crimson { background: var(--crimson-bg); color: var(--crimson); border: 1px solid rgba(251,113,133,0.65); }
+
+/* D1-D8 LED Strip */
+.gate-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+.gcell {
+  border: 1px solid var(--line);
+  background: var(--bg-cell);
+  padding: 2px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.gcell.blocked { border-color: var(--crimson); background: var(--crimson-bg); }
+
+.worker-box, .audit-box {
+  border: 1px solid var(--line);
+  background: #070a0e;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+@keyframes blinkTerm {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.35; }
+}
+.blink-perm {
+  color: #191102;
+  background: var(--amber);
+  padding: 1px 5px;
+  font-weight: 700;
+  animation: blinkTerm 1s steps(1) infinite;
+}
+
+/* ── 00:overview Full-Pane Terminal Table ── */
+.overview-tui {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 10px 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ov-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+}
+.ov-table th, .ov-table td {
+  border: 1px solid var(--line-dim);
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+.ov-table th {
+  background: var(--bg-hdr);
+  color: var(--cyan);
+}
+.ov-table tr:hover td {
+  background: #0e1622;
+}
+
+/* ── Bottom Fixed 1-Line tmux Status Bar ── */
+.tmux-bar {
+  flex: 0 0 24px;
+  height: 24px;
+  background: var(--bg-bar);
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  user-select: none;
+}
+
+.tmux-left, .tmux-right {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.tmux-sess {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  background: var(--emerald);
+  color: #03150e;
+  font-weight: 700;
+}
+
+.tmux-tab {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  color: var(--fg-dim);
+  border-right: 1px solid var(--line-dim);
+}
+.tmux-tab:hover { color: var(--fg); background: #121a25; }
+.tmux-tab.active {
+  background: var(--cyan);
+  color: #031318;
+  font-weight: 700;
+}
+
+.tmux-seg {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 7px;
+  border-left: 1px solid var(--line-dim);
+  color: var(--fg-dim);
+}
+.tmux-seg.prefix-armed {
+  background: var(--amber);
+  color: #1a1100;
+  font-weight: 700;
+}
+
+/* ── Box-Drawn Modal Overlay (Help / Confirm Shutdown) ── */
+.term-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 6, 9, 0.84);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: 12px;
+}
+.term-modal {
+  max-width: 640px;
+  width: 100%;
+  background: #080b10;
+  border: 2px solid var(--cyan);
+  padding: 10px 14px;
+  color: var(--fg);
+  font-size: 12px;
+}
+
+/* ── Narrow / Mobile Viewport (<= 720px or body.vp-375) ── */
+body.vp-375 {
+  max-width: 375px;
+  margin: 0 auto;
+  border-left: 1px solid var(--cyan);
+  border-right: 1px solid var(--cyan);
+}
+body.vp-375, body.vp-375 html { overflow-y: auto; overflow-x: hidden; height: auto; min-height: 100%; }
+body.vp-375 .mux-app { height: auto; min-height: 100vh; width: 100%; }
+body.vp-375 .mux-stage { flex-direction: column; height: auto; }
+body.vp-375 .mux-split.dir-h, body.vp-375 .mux-split.dir-v { flex-direction: column !important; height: auto !important; }
+body.vp-375 .mux-slot { flex-basis: auto !important; width: 100% !important; min-height: 250px; }
+body.vp-375 .mux-divider { display: none; }
+body.vp-375 .circuit-grid { grid-template-columns: 1fr; }
+body.vp-375 .readout-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.vp-375 .gate-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.vp-375 .xray-row { grid-template-columns: 56px minmax(0, 1fr); }
+body.vp-375 .xray-row > span:last-child { grid-column: 1 / -1; }
+body.vp-375 .tmux-bar { flex-wrap: wrap; height: auto; padding: 2px 0; }
+
+@media (max-width: 720px) {
+  html, body { overflow-y: auto; overflow-x: hidden; height: auto; min-height: 100%; }
+  .mux-app { height: auto; min-height: 100vh; width: 100%; }
+  .mux-stage { flex-direction: column; height: auto; }
+  .mux-split.dir-h, .mux-split.dir-v { flex-direction: column !important; height: auto !important; }
+  .mux-slot { flex-basis: auto !important; width: 100% !important; min-height: 250px; }
+  .mux-divider { display: none; }
+  .circuit-grid { grid-template-columns: 1fr; }
+  .readout-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gate-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .xray-row { grid-template-columns: 56px minmax(0, 1fr); }
+  .xray-row > span:last-child { grid-column: 1 / -1; }
+  .tmux-bar { flex-wrap: wrap; height: auto; padding: 2px 0; }
+}

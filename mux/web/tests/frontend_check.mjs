@@ -1,0 +1,284 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const WEB_ROOT = path.resolve(__dirname, "..");
+
+async function test_b64_to_uint8array_roundtrip() {
+  const { utf8ToB64, b64ToBytes } = await import("../src/b64.js");
+  const sample = "\x1b[38;2;34;211;238m가명봉인 PH_0041 ══▶│ SHA-256 √\x1b[0m\r\n";
+  const expected = new TextEncoder().encode(sample);
+  const encoded = utf8ToB64(sample);
+  const decoded = b64ToBytes(encoded);
+  assert.equal(decoded instanceof Uint8Array, true);
+  assert.equal(decoded.length, expected.length);
+  for (let i = 0; i < expected.length; i++) {
+    assert.equal(decoded[i], expected[i]);
+  }
+  console.log("PASS: test_b64_to_uint8array_roundtrip");
+}
+
+async function test_mux_tree_split_focus_zoom_and_remove() {
+  const {
+    makeLeaf,
+    splitNode,
+    listLeafIds,
+    nextLeafId,
+    removeNode,
+    setSplitRatio,
+  } = await import("../src/mux_tree.js");
+
+  let root = makeLeaf("n1", { kind: "pty", paneId: "p01", role: "claude" });
+  root = splitNode(
+    root,
+    "n1",
+    "h",
+    makeLeaf("n2", { kind: "diode" }),
+    0.54
+  );
+  root = splitNode(
+    root,
+    "n2",
+    "v",
+    makeLeaf("n3", { kind: "pty", paneId: "p02", role: "opencode" }),
+    0.54
+  );
+
+  assert.deepEqual(listLeafIds(root), ["n1", "n2", "n3"]);
+  assert.equal(nextLeafId(root, "n1", 1), "n2");
+  assert.equal(nextLeafId(root, "n3", 1), "n1");
+  assert.equal(nextLeafId(root, "n1", -1), "n3");
+
+  // Ratio clamping 0.15..=0.85
+  const clamped = setSplitRatio(root, root.splitId, 0.99);
+  assert.equal(clamped.ratio, 0.85);
+
+  const afterRemove = removeNode(clamped, "n2");
+  assert.deepEqual(listLeafIds(afterRemove), ["n1", "n3"]);
+  console.log("PASS: test_mux_tree_split_focus_zoom_and_remove");
+}
+
+async function test_pty_controller_reattaches_existing_element_on_remount() {
+  const { PtyPaneController } = await import("../src/pty_pane.js");
+
+  // Simulate xterm.js 5.5 behavior: open() creates this.element once and no-ops on subsequent calls
+  class FakeXterm {
+    constructor() {
+      this.element = null;
+      this.cols = 80;
+      this.rows = 24;
+    }
+    loadAddon() {}
+    attachCustomKeyEventHandler() {}
+    onData() {}
+    write() {}
+    focus() {}
+    open(container) {
+      if (this.element) {
+        // Real xterm.js early-returns without appending when already opened!
+        return;
+      }
+      this.element = { tag: "div.xterm" };
+      container.children.push(this.element);
+    }
+  }
+
+  function fakeContainer() {
+    return {
+      children: [],
+      clientWidth: 400,
+      clientHeight: 300,
+      set innerHTML(_v) {
+        this.children = [];
+      },
+      appendChild(el) {
+        this.children.push(el);
+      },
+      addEventListener() {},
+    };
+  }
+
+  const prevTerm = globalThis.Terminal;
+  globalThis.Terminal = FakeXterm;
+  try {
+    const ctrl = new PtyPaneController({ paneId: "p01" });
+    const c1 = fakeContainer();
+    ctrl.mount(c1);
+    assert.equal(c1.children.length, 1);
+
+    // Remount into a new container after split/snapshot re-render
+    const c2 = fakeContainer();
+    ctrl.mount(c2);
+    assert.equal(
+      c2.children.length,
+      1,
+      "remounting into a new pane container must re-attach this.term.element"
+    );
+  } finally {
+    globalThis.Terminal = prevTerm;
+  }
+  console.log("PASS: test_pty_controller_reattaches_existing_element_on_remount");
+}
+
+async function test_keymap_modal_traps_all_keys_and_hangul_ctrl_b() {
+  const { TmuxKeymap } = await import("../src/keymap.js");
+  let modalOpen = true;
+  let prefixState = false;
+  let closedCount = 0;
+
+  const km = new TmuxKeymap({
+    isModalOpen: () => modalOpen,
+    closeModal: () => {
+      modalOpen = false;
+      closedCount++;
+    },
+    confirmModalIfShutdown: () => false,
+    onPrefixChange: (v) => {
+      prefixState = v;
+    },
+  });
+
+  const mkEv = (key, extra = {}) => ({
+    type: "keydown",
+    key,
+    code: extra.code || "",
+    ctrlKey: Boolean(extra.ctrlKey),
+    altKey: false,
+    metaKey: false,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+
+  // Important #6: typing 'Enter' or 'a' while modal is open MUST return true (trapped!)
+  assert.equal(km.handleKeyDown(mkEv("Enter")), true, "Enter must be trapped by open modal");
+  assert.equal(km.handleKeyDown(mkEv("a")), true, "Regular keys must be trapped by open modal");
+  // Pressing 'n' closes modal
+  assert.equal(km.handleKeyDown(mkEv("n")), true);
+  assert.equal(closedCount, 1);
+
+  // DJ-6: Korean Hangul IME Ctrl+ㅠ (code: 'KeyB') must arm tmux prefix!
+  assert.equal(
+    km.handleKeyDown(mkEv("ㅠ", { ctrlKey: true, code: "KeyB" })),
+    true,
+    "Ctrl+KeyB in Korean layout must arm prefix"
+  );
+  assert.equal(prefixState, true);
+  km.disarmPrefix();
+  console.log("PASS: test_keymap_modal_traps_all_keys_and_hangul_ctrl_b");
+}
+
+async function test_escape_html_and_attach_reconnect_tracker() {
+  const { escHtml, WsAttachTracker } = await import("../src/b64.js");
+  assert.equal(
+    escHtml('<img src=x onerror="alert(1)">&'),
+    "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;"
+  );
+
+  // Critical #1: Attach requested before WS open must flush on snapshot/open AND re-send after reconnect
+  const sent = [];
+  const tracker = new WsAttachTracker((paneId) => sent.push(paneId));
+  tracker.requestAttach("p01"); // WS still closed -> queued, not dropped!
+  assert.deepEqual(sent, []);
+
+  tracker.onWsOpen();
+  tracker.onSnapshot(["p01", "p02"]);
+  assert.deepEqual(sent, ["p01", "p02"]);
+
+  // Duplicate request on same connection does not re-send
+  tracker.requestAttach("p01");
+  assert.deepEqual(sent, ["p01", "p02"]);
+
+  // Reconnect clears per-socket set and re-attaches all known panes!
+  tracker.onWsClose();
+  tracker.onWsOpen();
+  tracker.onSnapshot(["p01", "p02"]);
+  assert.deepEqual(sent, ["p01", "p02", "p01", "p02"]);
+  console.log("PASS: test_escape_html_and_attach_reconnect_tracker");
+}
+
+async function test_diode_pane_tick_preserves_scroll_and_no_flex_squish() {
+  const { renderDiodePane } = await import("../src/diode_pane.js");
+  const customCss = fs.readFileSync(
+    path.join(WEB_ROOT, "styles", "terminal.css"),
+    "utf8"
+  );
+  assert.equal(
+    customCss.includes("flex-shrink: 0"),
+    true,
+    ".diode-tui children must set flex-shrink: 0"
+  );
+
+  // Important #5: repeated renderDiodePane on tick must preserve scrollTop
+  const fakeChild = { scrollTop: 145 };
+  let storedHtml = "";
+  const container = {
+    firstElementChild: null,
+    get innerHTML() {
+      return storedHtml;
+    },
+    set innerHTML(v) {
+      storedHtml = v;
+      // Simulate browser resetting scrollTop to 0 when innerHTML is replaced
+      this.firstElementChild = { scrollTop: 0 };
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+  renderDiodePane(
+    container,
+    { mode: "forward", step: 2, tick: 1, telemetry: null },
+    { onSetMode() {}, onSetStep() {} }
+  );
+  container.firstElementChild = fakeChild;
+  renderDiodePane(
+    container,
+    { mode: "forward", step: 2, tick: 2, telemetry: null },
+    { onSetMode() {}, onSetStep() {} }
+  );
+  assert.equal(
+    container.firstElementChild.scrollTop,
+    145,
+    "renderDiodePane must preserve scrollTop across ticks"
+  );
+  console.log("PASS: test_diode_pane_tick_preserves_scroll_and_no_flex_squish");
+}
+
+function test_dist_bundle_enforces_terminal_anti_goals() {
+  const distDir = path.join(WEB_ROOT, "dist");
+  const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(distDir, "app.css"), "utf8");
+  const js = fs.readFileSync(path.join(distDir, "app.js"), "utf8");
+  const customCss = fs.readFileSync(
+    path.join(WEB_ROOT, "styles", "terminal.css"),
+    "utf8"
+  );
+
+  assert.equal(css.includes("border-radius: 0 !important"), true);
+  assert.equal(customCss.includes("backdrop-filter: blur"), false);
+  // Ensure no non-zero border-radius exists in our custom terminal.css
+  const radii = [...customCss.matchAll(/border-radius\s*:\s*([^;]+);/gi)].map(
+    (m) => m[1].trim()
+  );
+  assert.equal(radii.length > 0, true);
+  for (const r of radii) {
+    assert.match(r, /^0(px)?(\s*!important)?$/i, `non-zero radius found: ${r}`);
+  }
+
+  for (const content of [html, css, js]) {
+    assert.equal(content.includes("fonts.googleapis.com"), false);
+    assert.equal(content.includes("https://cdn."), false);
+  }
+  console.log("PASS: test_dist_bundle_enforces_terminal_anti_goals");
+}
+
+await test_b64_to_uint8array_roundtrip();
+await test_mux_tree_split_focus_zoom_and_remove();
+await test_pty_controller_reattaches_existing_element_on_remount();
+await test_keymap_modal_traps_all_keys_and_hangul_ctrl_b();
+await test_escape_html_and_attach_reconnect_tracker();
+await test_diode_pane_tick_preserves_scroll_and_no_flex_squish();
+test_dist_bundle_enforces_terminal_anti_goals();
+console.log("ALL FRONTEND TESTS PASSED (7/7)");
