@@ -423,6 +423,11 @@ async function test_te_carbon_dark_tokens_and_anti_goals() {
     "mode=forward must not render .te-amber-callout"
   );
   assert.equal(/<b>|font-weight\s*:\s*700/i.test(fwdOut), false);
+  assert.equal(/\.pane-bar-right\s*\{[^}]*flex:\s*0\s+0\s+auto/i.test(customCss), true);
+  assert.equal(/\.te-key-grid\s*\{[^}]*max-content/i.test(customCss), true);
+  assert.equal(/\.ov-actions\s+\.te-btn\s*\{[^}]*--color-canvas-mist/i.test(customCss), true);
+  assert.equal(customCss.includes(".mux-slot:has(> .mux-split)"), true);
+  assert.equal(/\.te-amber-callout\s*\{[^}]*flex-wrap:\s*wrap/i.test(customCss), true);
   console.log("PASS: test_te_carbon_dark_tokens_and_anti_goals");
 }
 

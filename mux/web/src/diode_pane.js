@@ -148,9 +148,10 @@ function pulseRail(tick, dir, active, blocked) {
     return "--------------";
   }
   const pos = dir > 0 ? tick % width : width - 1 - (tick % width);
+  const arrow = dir > 0 ? ">" : "<";
   let out = "";
   for (let i = 0; i < width; i++) {
-    out += i === pos ? ">" : "-";
+    out += i === pos ? arrow : "-";
   }
   return out;
 }

@@ -502,9 +502,10 @@ function pulseRail(tick, dir, active, blocked) {
     return "--------------";
   }
   const pos = dir > 0 ? tick % width : width - 1 - (tick % width);
+  const arrow = dir > 0 ? ">" : "<";
   let out = "";
   for (let i = 0; i < width; i++) {
-    out += i === pos ? ">" : "-";
+    out += i === pos ? arrow : "-";
   }
   return out;
 }
@@ -1521,7 +1522,7 @@ class TmuxKeymap {
         const strip = document.createElement("div");
         strip.className = "pty-exit-strip";
         strip.innerHTML = `<span>프로세스 종료됨 (exit ${exitCodeStr})</span>
-          <button class="te-btn-solid">respawn</button>`;
+          <button class="te-btn-invert">respawn</button>`;
         strip.querySelector("button").addEventListener("click", () => {
           wsSend({ type: "respawn", pane_id: node.paneId });
         });
@@ -1788,7 +1789,7 @@ class TmuxKeymap {
               <div class="te-key-k">[diode] l / 1 / 2 / 3</div><div class="te-key-v">실시간 연동 · 봉인왕복 · Vth 대기 · 차단 시연</div>
             </div>
             <div style="display:flex;justify-content:flex-end">
-              <button class="te-btn-solid" id="modal-close">close (esc)</button>
+              <button class="te-btn-invert" id="modal-close">close (esc)</button>
             </div>
           </div>
         </div>
