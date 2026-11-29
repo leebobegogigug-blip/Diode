@@ -57,6 +57,7 @@ MSG = {
     "read_binary": "DIODE V<Vth: 이진 파일은 사전 검사를 할 수 없어 읽지 않는다 (이미지 · PDF 는 제외 - 알려진 한계)",
     "mention_raw": "DIODE V<Vth 막힘 · @파일 - 원자료 폴더 안의 파일을 끌어오려 합니다 (안전벨트)",
     "mention_data": "DIODE V<Vth 막힘 · @파일 - 데이터 폴더의 파일은 끌어오지 않는다 (AL-12)",
+    "loopback": "DIODE V<Vth: 내부 에이전트 · mux 루프백 포트(127.0.0.1)는 Claude 가 직접 부르지 않습니다 (AL-01 · AL-12)",
     "e20": "DIODE V<Vth 막힘 · E-20 - 사전 · 설정을 읽지 못해 막았습니다 · /diode:setup",
     "unset": "DIODE: 아직 설정하지 않았습니다 - 이 세션은 지켜지지 않습니다 · /diode:setup",
     "hint": " - 사내 말은 /diode:speak 말 봉인 창을 쓰세요",
@@ -67,15 +68,22 @@ MSG = {
 
 # 안쪽 도구 (사내 LLM · opencode) — Claude 가 직접 부르면 그 결과가 Claude 로 되돌아간다. 허브로만 닿게 모든 모드에서 막는다.
 INNER_TOOLS_DEFAULT = ("opencode",)
+# 로컬 내부 에이전트(opencode: 4096–4195) · diode-mux(8795–8814) 포트 범위 — mux/src/ws.rs · mux/src/runtime.rs 와 같은 상수
+LOOPBACK_GUARD_PORTS = (
+    (4096, 4195),
+    (8795, 8814),
+)
+SIBLING_DATA_APPS = ("diode-mux", "terminal-1")
 
 
 class Settings(object):
     """훅이 쓰는 설정. state: "unset" (데이터 폴더에 사전 · 설정이 없음) · "ok" · "broken"."""
 
     def __init__(self, state, policy=None, raw_dirs=(), web_search=True, home=None, inner_tools=INNER_TOOLS_DEFAULT,
-                 user_dir=None, user_home=None):
+                 user_dir=None, user_home=None, local_appdata=None):
         self.user_dir = user_dir
         self.user_home = user_home
+        self.local_appdata = local_appdata
         self.state = state
         self.policy = policy
         self.raw_dirs = tuple(raw_dirs)
@@ -319,7 +327,10 @@ def _mention_problem(prompt, project_dir, cwd, settings):
     if "@" not in prompt:
         return None
     bases = [b for b in dict.fromkeys([cwd, project_dir]) if b]
+    data_dirs = protected_data_dirs(settings)
     for tok in _at_candidates(prompt):
+        if _DATA_NAMES.search(tok.replace("\\", "/")):
+            return MSG["mention_data"]
         p = os.path.expandvars(os.path.expanduser(_from_posix_drive(tok)))
         cands = [p] if os.path.isabs(p) else [os.path.join(b, p) for b in bases]
         for c in cands:
@@ -328,7 +339,7 @@ def _mention_problem(prompt, project_dir, cwd, settings):
                     continue
                 if any(inside(c, r) for r in settings.raw_dirs):
                     return MSG["mention_raw"]
-                if settings.home and inside(c, settings.home):
+                if any(inside(c, d) for d in data_dirs):
                     return MSG["mention_data"]
                 if os.path.isfile(c):
                     why = _file_problem(c, settings.policy)
@@ -490,7 +501,38 @@ def _path_forms(path):
     return forms
 
 
-_DATA_NAMES = re.compile(r"diode[/\\]+(?:dictionary|config|audit|queue|work|usage|tmp|libnames|jobs|vault)", re.I)
+_DATA_NAMES = re.compile(
+    r"diode[/\\]+(?:dictionary|config|audit|queue|work|usage|tmp|libnames|jobs|vault)"
+    r"|diode-mux[/\\]+(?:runtime\.json|settings\.json|bundle-receipt\.json)"
+    r"|terminal-1[/\\]+(?:server-password|instances\.json|settings\.json)"
+    r"|(?:appdata[/\\]+local|\.local[/\\]+share|%localappdata%|\$env:localappdata|\$\{?localappdata\}?)"
+    r"[/\\]+(?:diode-mux|terminal-1)(?:[/\\]|$)",
+    re.I,
+)
+_LOOPBACK_HOST_PORT = re.compile(r"(?<![\w.-])(?:127\.0\.0\.1|localhost|\[::1\])\s*:\s*(\d{1,5})(?!\d)", re.I)
+
+
+def protected_data_dirs(settings):
+    """Claude 가 읽거나 고치지 못하는 데이터 폴더들: diode 기본 자리 + diode-mux · terminal-1 데이터 폴더 (M-B · AL-12)."""
+    out = []
+
+    def add(p):
+        if p and p not in out:
+            out.append(p)
+
+    add(settings.home)
+    if settings.home and os.path.basename(norm(settings.home)).lower() == "diode":
+        parent = os.path.dirname(settings.home)
+        for app in SIBLING_DATA_APPS:
+            add(os.path.join(parent, app))
+    if getattr(settings, "local_appdata", None):
+        for app in SIBLING_DATA_APPS:
+            add(os.path.join(settings.local_appdata, app))
+    if getattr(settings, "user_home", None):
+        for app in SIBLING_DATA_APPS:
+            add(os.path.join(settings.user_home, "AppData", "Local", app))
+            add(os.path.join(settings.user_home, ".local", "share", app))
+    return out
 
 
 _SHELL_TOK = re.compile(r"""[^\s;&|<>()"'`]+""")
@@ -518,32 +560,61 @@ def _shell_paths(cmd, cwd):
 
 
 def _mentions_data(cmd, home, cwd):
-    """셸 명령이 데이터 폴더 (사전 · 설정 · 기록) 를 건드리는가 — 경로 · 폴더 이름 · cwd. 셸은 벽이 아니다 (알려진 한계)."""
-    if home and inside(cwd, home):
+    """셸 명령이 데이터 폴더 (사전 · 설정 · 기록 · mux 토큰 · 내부 에이전트 비밀번호) 를 건드리는가 — 경로 · 폴더 이름 · cwd."""
+    data_dirs = (home,) if isinstance(home, str) else tuple(d for d in (home or ()) if d)
+    if any(inside(cwd, d) for d in data_dirs):
         return True
     c = cmd.replace("\\", "/").lower()
-    if home and any(f in c for f in _path_forms(home)):
+    if any(f in c for d in data_dirs for f in _path_forms(d)):
         return True
-    if home and any(inside(p, home) for p in _shell_paths(cmd, cwd)):
+    if any(inside(p, d) for p in _shell_paths(cmd, cwd) for d in data_dirs):
         return True
     return bool(_DATA_NAMES.search(cmd.replace("\\", "/")))
 
 
 def _guard_data(tool, ti, cwd, settings):
-    """데이터 폴더 · 플러그인 소스 보호 (AL-12) — 모든 모드. 정책은 사람이 창에서만 바꾼다."""
+    """데이터 폴더 · 플러그인 소스 보호 (AL-12 · M-B) — 모든 모드. 정책은 사람이 창에서만 바꾼다."""
+    data_dirs = protected_data_dirs(settings)
     if tool in FILE_TOOLS:
+        for k in ("file_path", "path", "notebook_path"):
+            raw_v = ti.get(k)
+            if isinstance(raw_v, str) and _DATA_NAMES.search(raw_v.replace("\\", "/")):
+                return _deny(MSG["data"])
         paths = _tool_paths(tool, ti, cwd)
         for p in paths or []:
-            if settings.home:
-                names_only = tool in ("Glob", "LS")           # 이름만 보는 도구는 데이터 폴더 안일 때만 (위 폴더는 통과)
-                if inside(p, settings.home) or (not names_only and overlaps(p, settings.home)):
+            names_only = tool in ("Glob", "LS")           # 이름만 보는 도구는 데이터 폴더 안일 때만 (위 폴더는 통과)
+            for d in data_dirs:
+                if inside(p, d) or (not names_only and overlaps(p, d)):
                     return _deny(MSG["data"])
             if tool in WRITE_TOOLS and overlaps(p, PLUGIN_ROOT):
                 return _deny(MSG["plugin"])
     elif tool in ("Bash", "PowerShell"):
         cmd = ti.get("command")
-        if isinstance(cmd, str) and _mentions_data(cmd, settings.home, cwd):
+        if isinstance(cmd, str) and _mentions_data(cmd, data_dirs, cwd):
             return _deny(MSG["data"])
+    return None
+
+
+def _has_guarded_loopback_port(text):
+    low = text.lower()
+    for variant in (low, re.sub(r"[\"'`]", "", low), re.sub(r"[\"'`\\]", "", low)):
+        for m in _LOOPBACK_HOST_PORT.finditer(variant):
+            port = int(m.group(1))
+            if any(lo <= port <= hi for lo, hi in LOOPBACK_GUARD_PORTS):
+                return True
+    return False
+
+
+def _guard_loopback(tool, ti):
+    """Claude 가 내부 에이전트(4096–4195) · diode-mux(8795–8814) 루프백 포트를 직접 부르지 못하게 (M-C · AL-01 · AL-12)."""
+    if tool in ("Bash", "PowerShell"):
+        cmd = ti.get("command")
+        if isinstance(cmd, str) and _has_guarded_loopback_port(cmd):
+            return _deny(MSG["loopback"])
+    elif tool == "WebFetch":
+        for v in ti.values():
+            if isinstance(v, str) and _has_guarded_loopback_port(v):
+                return _deny(MSG["loopback"])
     return None
 
 
@@ -723,7 +794,7 @@ def on_tool(data, settings, project_dir):
         return _deny(MSG["inner"])
 
     if not tool.startswith(DIODE_MCP_PREFIX):
-        g = _guard_switch(tool, ti, cwd, settings) or _guard_data(tool, ti, cwd, settings)
+        g = _guard_switch(tool, ti, cwd, settings) or _guard_data(tool, ti, cwd, settings) or _guard_loopback(tool, ti)
         if g is not None:
             return g
 
@@ -824,6 +895,7 @@ def run(event, stdin_bytes, home=None, env=None):
         settings = load_settings(home or default_data_dir())
         settings.user_dir = user_claude_dir(env)
         settings.user_home = user_home(env)
+        settings.local_appdata = env.get("LOCALAPPDATA") or ""
         return EVENTS[event](data, settings, project_dir)
     except Exception:
         if event == "tool":
