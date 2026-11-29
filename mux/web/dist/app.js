@@ -186,27 +186,27 @@ function removeNode(node, targetId) {
 /* ── src/pty_pane.js ── */
 
 const XTERM_THEME = {
-  background: "#080a0d",
-  foreground: "#e2e8f0",
-  cursor: "#22d3ee",
-  cursorAccent: "#080a0d",
-  selectionBackground: "rgba(34, 211, 238, 0.26)",
-  black: "#0b0f15",
-  red: "#fb7185",
-  green: "#34d399",
-  yellow: "#fbbf24",
-  blue: "#38bdf8",
-  magenta: "#c084fc",
-  cyan: "#22d3ee",
-  white: "#cbd5e1",
-  brightBlack: "#55657a",
-  brightRed: "#fda4af",
-  brightGreen: "#6ee7b7",
-  brightYellow: "#fde68a",
-  brightBlue: "#7dd3fc",
-  brightMagenta: "#e9d5ff",
-  brightCyan: "#67e8f9",
-  brightWhite: "#f8fafc",
+  background: "#000000",
+  foreground: "#f6f8f7",
+  cursor: "#f0a800",
+  cursorAccent: "#000000",
+  selectionBackground: "rgba(246, 248, 247, 0.18)",
+  black: "#000000",
+  red: "#f0a800",
+  green: "#d4d6d8",
+  yellow: "#f0a800",
+  blue: "#b2b2b2",
+  magenta: "#8c8b94",
+  cyan: "#f6f8f7",
+  white: "#d4d6d8",
+  brightBlack: "#66656d",
+  brightRed: "#f5be41",
+  brightGreen: "#f6f8f7",
+  brightYellow: "#f5be41",
+  brightBlue: "#d4d6d8",
+  brightMagenta: "#b2b2b2",
+  brightCyan: "#ffffff",
+  brightWhite: "#f6f8f7",
 };
 class PtyPaneController {
   constructor({ paneId, onInputB64, onResize, onFocus, interceptKey }) {
@@ -248,8 +248,8 @@ class PtyPaneController {
         cursorStyle: "block",
         fontFamily:
           '"JetBrains Mono", "Cascadia Mono", "Consolas", "SF Mono", "D2Coding", Menlo, monospace',
-        fontSize: 12.5,
-        lineHeight: 1.22,
+        fontSize: 13,
+        lineHeight: 1.35,
         scrollback: 3000,
         convertEol: false,
         theme: XTERM_THEME,
@@ -363,11 +363,13 @@ const GATES_DEF = [
   ["D7", "64KB청크"],
   ["D8", "Vth승인"],
 ];
+
+const WARN_TRIANGLE_SVG = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><polygon points="10,2 19,18 1,18"/><line x1="10" y1="8" x2="10" y2="13"/><line x1="10" y1="15" x2="10" y2="16"/></svg>`;
 const SIM_SCENARIOS = {
   forward: {
-    bannerTone: "emerald",
-    bannerLeft: "▶ [FWD BIAS: V > Vth] 가명 복원 · D7 판정 · SHA-256 봉인 왕복 진행 중",
-    bannerRight: "LEAK: 0.00%",
+    stateTone: "neutral",
+    bannerLeft: "fwd bias: v > vth · 가명 복원 · D7 판정 · SHA-256 봉인 왕복 진행 중",
+    bannerRight: "leak 0.00%",
     roomOk: true,
     belt: "ON",
     confirm: 0,
@@ -377,15 +379,15 @@ const SIM_SCENARIOS = {
     effort: "HIGH",
     claudeOut: "dispatch(J-0007 · PH_0041)",
     claudeIn: "봉인보고 2건 검증완료",
-    chamberIn: "U1-U3 PASS › PH_0041 복원",
-    chamberShield: "× REVERSE BIAS SHIELD [0.00% RAW LEAK]",
-    chamberOut: "사내어➔PH_0041 › D7(64K) › SHA256",
-    workerJob: "[DIODE J-0007] BUSY",
+    chamberIn: "U1-U3 pass · PH_0041 복원",
+    chamberShield: "reverse bias shield [0.00% raw leak]",
+    chamberOut: "사내어 -> PH_0041 · D7(64K) · SHA256",
+    workerJob: "DIODE J-0007 · busy",
     workerOut: "propose: MANIFEST.md",
     blocked: false,
     xrayInTag: "U1-U3 PASS",
-    xrayOutTag: "SEALED √",
-    gates: ["OK √", "MD/CSV", "MASK ●", "HASH √", "LOCK ●", "14% √", "CLEAN", "PASS √"],
+    xrayOutTag: "SEALED",
+    gates: ["OK", "MD/CSV", "MASK", "HASH", "LOCK", "14%", "CLEAN", "PASS"],
     sessions: [
       {
         id: "7a91c0",
@@ -399,15 +401,15 @@ const SIM_SCENARIOS = {
       },
     ],
     events: [
-      { ts: "23:06:18", kind: "emerald", badge: "J-0007 SEAL", detail: "D7 64KB 청크 통과 · outbox SHA-256 봉인" },
-      { ts: "23:06:12", kind: "amber", badge: "OPENCODE", detail: "[DIODE J-0007] 내부 에이전트 pytest 실행" },
-      { ts: "23:06:05", kind: "violet", badge: "DPAPI VAULT", detail: "PH_0041 ➔ 내부 문맥 복원 (원문 외부 비노출)" },
+      { ts: "23:06:18", warn: false, badge: "J-0007 SEAL", detail: "D7 64KB 청크 통과 · outbox SHA-256 봉인" },
+      { ts: "23:06:12", warn: false, badge: "OPENCODE", detail: "[DIODE J-0007] 내부 에이전트 pytest 실행" },
+      { ts: "23:06:05", warn: false, badge: "DPAPI VAULT", detail: "PH_0041 -> 내부 문맥 복원 (원문 외부 비노출)" },
     ],
   },
   confirm: {
-    bannerTone: "amber",
-    bannerLeft: "‼ [V < Vth HOLD] 사람 승인 창 승인(2건) 및 내부 에이전트 결재(PERM) 대기",
-    bannerRight: "GATE: HOLD",
+    stateTone: "amber",
+    bannerLeft: "v < vth hold · 사람 승인 창 승인(2건) 및 내부 에이전트 결재(PERM) 대기",
+    bannerRight: "gate: hold",
     roomOk: true,
     belt: "ON",
     confirm: 2,
@@ -417,15 +419,15 @@ const SIM_SCENARIOS = {
     effort: "HIGH",
     claudeOut: "J-0012 승인 대기 (V<Vth)",
     claudeIn: "기존 봉인보고 1건 유지",
-    chamberIn: "‼ 승인 창 2건 대기 — 정지",
-    chamberShield: "× GATE LOCKED UNTIL HUMAN Vth CONFIRM",
+    chamberIn: "승인 창 2건 대기 — 정지",
+    chamberShield: "gate locked until human vth confirm",
     chamberOut: "대기 — 승인 전 반출 0 바이트",
-    workerJob: "[DIODE J-0012] WAIT",
+    workerJob: "DIODE J-0012 · wait",
     workerOut: "PERM 응답 대기 (14s)",
     blocked: false,
     xrayInTag: "Vth HOLD",
     xrayOutTag: "STANDBY",
-    gates: ["OK √", "MD/CSV", "READY", "READY", "LOCK ●", "19% √", "WAIT", "HOLD(2)"],
+    gates: ["OK", "MD/CSV", "READY", "READY", "LOCK", "19%", "WAIT", "HOLD(2)"],
     sessions: [
       {
         id: "9c12e4",
@@ -439,14 +441,14 @@ const SIM_SCENARIOS = {
       },
     ],
     events: [
-      { ts: "23:06:22", kind: "amber", badge: "PERM WAIT", detail: "[DIODE J-0012] 내부 opencode 실행 허락 대기" },
-      { ts: "23:06:15", kind: "amber", badge: "Vth HOLD", detail: "D8 승인 창 2건 대기 — 경계 통과 보류" },
+      { ts: "23:06:22", warn: true, badge: "PERM WAIT", detail: "[DIODE J-0012] 내부 opencode 실행 허락 대기" },
+      { ts: "23:06:15", warn: true, badge: "Vth HOLD", detail: "D8 승인 창 2건 대기 — 경계 통과 보류" },
     ],
   },
   blocked: {
-    bannerTone: "crimson",
-    bannerLeft: "× [REVERSE BIAS TRIGGERED] 미봉인 사내어 잔류(R1-R6) · 추측(U2) 즉시 차단!",
-    bannerRight: "0 BYTES LEAKED",
+    stateTone: "block",
+    bannerLeft: "reverse bias triggered · 미봉인 사내어 잔류(R1-R6) · 추측(U2) 즉시 차단",
+    bannerRight: "0 bytes leaked",
     roomOk: true,
     belt: "ON",
     confirm: 0,
@@ -456,15 +458,15 @@ const SIM_SCENARIOS = {
     effort: "MEDIUM",
     claudeOut: "거부 응답 (E-02 은닉)",
     claudeIn: "반출 차단 · 유출 0B",
-    chamberIn: "× U2 사내어 추측 ➔ 금고동결",
-    chamberShield: "⚡ CRIMSON SHIELD ACTIVE · DROP!",
-    chamberOut: "× R1-R6 미치환 적발 ➔ 폐기",
-    workerJob: "[DIODE J-0015] DROP",
+    chamberIn: "U2 사내어 추측 -> 금고동결",
+    chamberShield: "reverse bias shield active · drop",
+    chamberOut: "R1-R6 미치환 적발 -> 폐기",
+    workerJob: "DIODE J-0015 · drop",
     workerOut: "propose 반려됨 (0B)",
     blocked: true,
-    xrayInTag: "U2 BLOCKED!",
-    xrayOutTag: "R1-R6 DROP!",
-    gates: ["OK √", "MD/CSV", "BLOCK!", "REJECT", "FROZEN", "19% √", "FLAG!", "ABORT"],
+    xrayInTag: "U2 BLOCKED",
+    xrayOutTag: "R1-R6 DROP",
+    gates: ["OK", "MD/CSV", "BLOCK", "REJECT", "FROZEN", "19%", "FLAG", "ABORT"],
     sessions: [
       {
         id: "4b88d2",
@@ -478,8 +480,8 @@ const SIM_SCENARIOS = {
       },
     ],
     events: [
-      { ts: "23:06:28", kind: "crimson", badge: "R1-R6 DROP", detail: "J-0015 미치환 사내 패턴 적발 ➔ 반출 원천 차단" },
-      { ts: "23:06:24", kind: "crimson", badge: "U2 FREEZE", detail: "바깥 지시문 사전단어 추측 감지 ➔ 금고 즉시 잠금" },
+      { ts: "23:06:28", warn: true, badge: "R1-R6 DROP", detail: "J-0015 미치환 사내 패턴 적발 -> 반출 원천 차단" },
+      { ts: "23:06:24", warn: true, badge: "U2 FREEZE", detail: "바깥 지시문 사전단어 추측 감지 -> 금고 즉시 잠금" },
     ],
   },
 };
@@ -492,25 +494,19 @@ function esc(s) {
 }
 
 function pulseRail(tick, dir, active, blocked) {
-  const width = 12;
+  const width = 14;
   if (blocked) {
-    return "══╳══╳══╳══";
+    return "---x---x---x--";
   }
   if (!active) {
-    return "───────────";
+    return "--------------";
   }
-  const pos = dir > 0 ? tick % width : (width - 1 - (tick % width));
+  const pos = dir > 0 ? tick % width : width - 1 - (tick % width);
   let out = "";
   for (let i = 0; i < width; i++) {
-    out += i === pos ? "▰" : i === (pos - dir + width) % width ? "▱" : "═";
+    out += i === pos ? ">" : "-";
   }
   return out;
-}
-
-function blockBar(done, total, len = 8) {
-  const pct = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
-  const filled = Math.round(pct * len);
-  return "■".repeat(filled) + "□".repeat(Math.max(0, len - filled));
 }
 function buildViewModel(mode, step, telemetry) {
   if (mode !== "live") {
@@ -521,27 +517,27 @@ function buildViewModel(mode, step, telemetry) {
   if (!dio.ok || !dio.data) {
     const code = dio.code || "E-01";
     return {
-      bannerTone: "violet",
-      bannerLeft: `● [LIVE STANDBY · ${code}] 상단 [1][2][3] 키로 봉인·마스킹·차단 회로를 시연할 수 있습니다`,
-      bannerRight: wrk.online ? "WRK:ONLINE" : "WRK:STANDBY",
+      stateTone: "neutral",
+      bannerLeft: `live standby (${code}) · [1][2][3] 키로 봉인·Vth·차단 회로를 시연할 수 있습니다`,
+      bannerRight: wrk.online ? "wrk:online" : "wrk:standby",
       roomOk: false,
       belt: "STANDBY",
       confirm: 0,
       outbox: 0,
       inbox: 0,
-      month: "—",
+      month: "--",
       effort: "AUTO",
       claudeOut: "실시간 연결 대기",
       claudeIn: "수신 대기 (0건)",
       chamberIn: "Diode 연결 시 U1-U3·복원 표시",
-      chamberShield: "× REVERSE BIAS SHIELD [ARMED]",
+      chamberShield: "reverse bias shield [armed]",
       chamberOut: "Diode 연결 시 마스킹·D7·봉인 표시",
-      workerJob: wrk.online ? `${wrk.name} ONLINE` : "내부 에이전트 대기",
+      workerJob: wrk.online ? `${wrk.name} online` : "내부 에이전트 대기",
       workerOut: wrk.url || "127.0.0.1:4096",
       blocked: false,
       xrayInTag: "STANDBY",
       xrayOutTag: "ARMED",
-      gates: ["WAIT", "ARMED", "ARMED", "ARMED", "ARMED", "—", "ARMED", "ARMED"],
+      gates: ["WAIT", "ARMED", "ARMED", "ARMED", "ARMED", "--", "ARMED", "ARMED"],
       sessions: wrk.sessions || [],
       events: (telemetry && telemetry.events) || [],
     };
@@ -553,18 +549,18 @@ function buildViewModel(mode, step, telemetry) {
   const rejected = (d.jobs || []).filter((j) => j.state === "rejected");
   const roomOk = Boolean(d.room && d.room.is_room && d.room.profile === "ok");
   const belt = String(d.seatbelt || "unknown").toUpperCase();
-  const month = d.month ? `${d.month.estimated ? "~" : ""}${d.month.pct}%` : "—";
+  const month = d.month ? `${d.month.estimated ? "~" : ""}${d.month.pct}%` : "--";
   const effort = d.last ? String(d.last.effort).toUpperCase() : "AUTO";
 
   return {
-    bannerTone: q.confirm > 0 ? "amber" : roomOk ? "emerald" : "crimson",
+    stateTone: q.confirm > 0 ? "amber" : roomOk ? "neutral" : "block",
     bannerLeft:
       q.confirm > 0
-        ? `‼ [Vth HOLD] 승인 창 사람 승인 대기 (${q.confirm}건)`
+        ? `vth hold · 승인 창 사람 승인 대기 (${q.confirm}건)`
         : working.length > 0
-        ? `▶ [FWD ACTIVE] 내부 에이전트 위임 실행 중 (${working[0].job})`
-        : `● [FWD READY] ROOM:${d.room.profile.toUpperCase()} · BELT:${belt} · RTT:${dio.rtt_ms || 0}ms`,
-    bannerRight: "0.00% LEAK",
+        ? `fwd active · 내부 에이전트 위임 실행 중 (${working[0].job})`
+        : `fwd ready · room:${d.room.profile.toLowerCase()} · belt:${belt.toLowerCase()} · rtt:${dio.rtt_ms || 0}ms`,
+    bannerRight: "0.00% leak",
     roomOk,
     belt,
     confirm: q.confirm,
@@ -574,22 +570,22 @@ function buildViewModel(mode, step, telemetry) {
     effort,
     claudeOut: working.length ? `dispatch(${working[0].job})` : "PH_xxxx 지시대기",
     claudeIn: `봉인수신 ${q.inbox}건`,
-    chamberIn: q.confirm > 0 ? `‼ Vth 대기 ${q.confirm}건` : "U1-U3 · 금고복원 정상",
-    chamberShield: "× REVERSE BIAS SHIELD [0.00% RAW LEAK]",
+    chamberIn: q.confirm > 0 ? `Vth 대기 ${q.confirm}건` : "U1-U3 · 금고복원 정상",
+    chamberShield: "reverse bias shield [0.00% raw leak]",
     chamberOut: q.outbox > 0 ? `봉인묶음 ${q.outbox}건` : "마스킹 · D7 · SHA256 무결",
-    workerJob: working.length ? `[DIODE ${working[0].job}]` : wrk.online ? "WORKER READY" : "WORKER OFF",
+    workerJob: working.length ? `DIODE ${working[0].job}` : wrk.online ? "worker ready" : "worker off",
     workerOut: rejected.length ? `반려 ${rejected.length}건 차단` : "MD/CSV 폐쇄형식",
     blocked: false,
     xrayInTag: q.confirm > 0 ? "Vth HOLD" : "U1-U3 PASS",
     xrayOutTag: "D7·SHA256",
     gates: [
-      roomOk ? "OK √" : "ERR ×",
+      roomOk ? "OK" : "ERR",
       "MD/CSV",
-      "MASK ●",
+      "MASK",
       "SHA256",
-      "LOCK ●",
+      "LOCK",
       month,
-      "64KB √",
+      "64KB",
       q.confirm > 0 ? `WAIT(${q.confirm})` : belt,
     ],
     sessions: wrk.sessions || [],
@@ -599,62 +595,45 @@ function buildViewModel(mode, step, telemetry) {
 function renderDiodePane(container, state, callbacks) {
   const { mode, step, tick, telemetry } = state;
   const vm = buildViewModel(mode, step, telemetry);
+  const isWarning = vm.stateTone === "amber" || vm.stateTone === "block";
   const fwdActive = !vm.blocked && vm.confirm === 0;
   const inRail = pulseRail(tick, 1, true, vm.blocked);
   const outRail = pulseRail(tick, -1, fwdActive, vm.blocked);
 
   const gatesHtml = GATES_DEF.map(([gid, gname], idx) => {
     const st = vm.gates[idx] || "ARMED";
-    const isErr = /BLOCK|REJECT|FROZEN|ABORT|ERR|FLAG/.test(st);
-    const isWarn = /WAIT|HOLD/.test(st);
-    const col = isErr
-      ? "var(--crimson)"
-      : isWarn
-      ? "var(--amber)"
-      : /MASK|LOCK/.test(st)
-      ? "var(--violet)"
-      : "var(--emerald)";
-    return `<div class="gcell ${isErr ? "blocked" : ""}">
-      <span><b>${gid}</b> <span style="color:var(--fg-dim)">${gname}</span></span>
-      <span style="color:${col};font-weight:700">${esc(st)}</span>
+    const isAmber = /BLOCK|REJECT|FROZEN|ABORT|ERR|FLAG|WAIT|HOLD/.test(st);
+    return `<div class="gcell ${isAmber ? "amber" : ""}">
+      <span class="dt-label">${gid} ${gname}</span>
+      <span class="gcell-val ${isAmber ? "amber" : ""}">${esc(st)}</span>
     </div>`;
   }).join("");
 
   const sess = (vm.sessions || [])[0];
   const workerHtml = sess
     ? `<div class="worker-box">
-        <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">
+        <div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap">
           <span>
-            <span class="chip ${sess.status === "busy" ? "amber" : "emerald"}">${
-              sess.status === "busy" ? "● BUSY" : "○ IDLE"
+            <span class="te-tag ${sess.status === "busy" ? "amber" : "solid"}">${
+              sess.status === "busy" ? "BUSY" : "IDLE"
             }</span>
-            ${sess.diode_job ? `<span class="chip emerald">${esc(sess.diode_job)}</span>` : ""}
-            <b>#${esc(sess.id)}</b>
+            ${sess.diode_job ? `<span class="te-tag">${esc(sess.diode_job)}</span>` : ""}
+            <span>#${esc(sess.id)}</span>
           </span>
-          <span style="color:var(--fg-dim)">[${blockBar(
-            sess.todo_done,
-            sess.todo_total || 4
-          )}] ${sess.todo_done || 0}/${sess.todo_total || 0}</span>
+          <span class="dt-label">${sess.todo_done || 0}/${sess.todo_total || 0} done</span>
         </div>
-        ${sess.step ? `<div style="color:var(--fg)">› ${esc(sess.step)}</div>` : ""}
-        ${sess.perm ? `<div class="blink-perm">‼ ${esc(sess.perm)}</div>` : ""}
+        ${sess.step ? `<div>${esc(sess.step)}</div>` : ""}
+        ${sess.perm ? `<div style="color:var(--color-amber)">${esc(sess.perm)}</div>` : ""}
       </div>`
-    : `<div class="worker-box" style="color:var(--fg-dim)">○ 내부 에이전트 대기 중 — 하단 PTY 패인 또는 [1][2][3] 시뮬레이터 연동</div>`;
+    : `<div class="worker-box"><span class="dt-label">내부 에이전트 대기 중 — 하단 PTY 패인 또는 [1][2][3] 시뮬레이터 연동</span></div>`;
 
   const evRows = (vm.events || [])
     .slice(0, 4)
     .map((ev) => {
-      const c =
-        ev.kind === "crimson"
-          ? "crimson"
-          : ev.kind === "amber"
-          ? "amber"
-          : ev.kind === "violet"
-          ? "violet"
-          : "emerald";
-      return `<div style="display:flex;gap:6px;align-items:baseline;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">
-        <span style="color:var(--fg-muted)">${esc(ev.ts)}</span>
-        <span class="chip ${c}">${esc(ev.badge)}</span>
+      const isAmber = Boolean(ev.warn || ev.kind === "amber" || ev.kind === "crimson");
+      return `<div class="audit-row">
+        <span class="dt-label">${esc(ev.ts)}</span>
+        <span class="te-tag ${isAmber ? "amber" : ""}">${esc(ev.badge)}</span>
         <span style="overflow:hidden;text-overflow:ellipsis">${esc(ev.detail)}</span>
       </div>`;
     })
@@ -664,21 +643,34 @@ function renderDiodePane(container, state, callbacks) {
     ? container.firstElementChild.scrollTop || 0
     : 0;
 
+  const bannerHtml = isWarning
+    ? `<div class="te-amber-callout" role="status">
+         <div class="te-amber-left">
+           ${WARN_TRIANGLE_SVG}
+           <span>${esc(vm.bannerLeft)}</span>
+         </div>
+         <span class="te-amber-right">${esc(vm.bannerRight)}</span>
+       </div>`
+    : `<div class="te-status-strip">
+         <span>${esc(vm.bannerLeft)}</span>
+         <span class="dt-label">${esc(vm.bannerRight)}</span>
+       </div>`;
+
   container.innerHTML = `
     <div class="diode-tui" data-scenario="${esc(mode)}">
       <div class="dt-keybar">
         <div class="dt-keys">
-          <button class="kcap ${mode === "live" ? "on-cyan" : ""}" data-act="mode" data-val="live">[L] LIVE</button>
-          <button class="kcap ${mode === "forward" ? "on-emerald" : ""}" data-act="mode" data-val="forward">[1] FWD봉인왕복</button>
-          <button class="kcap ${mode === "confirm" ? "on-amber" : ""}" data-act="mode" data-val="confirm">[2] Vth·PERM대기</button>
-          <button class="kcap ${mode === "blocked" ? "on-crimson" : ""}" data-act="mode" data-val="blocked">[3] 사내어역류차단</button>
+          <button class="te-btn ${mode === "live" ? "active" : ""}" data-act="mode" data-val="live">[L] live</button>
+          <button class="te-btn ${mode === "forward" ? "active" : ""}" data-act="mode" data-val="forward">[1] fwd 봉인왕복</button>
+          <button class="te-btn ${mode === "confirm" ? "active-amber" : ""}" data-act="mode" data-val="confirm">[2] Vth · PERM 대기</button>
+          <button class="te-btn ${mode === "blocked" ? "active-amber" : ""}" data-act="mode" data-val="blocked">[3] 사내어 역류차단</button>
         </div>
         <div class="dt-keys">
-          <span style="color:var(--fg-muted)">STG:</span>
+          <span class="dt-label">stage</span>
           ${[0, 1, 2, 3, 4]
             .map(
               (s) =>
-                `<button class="kcap ${step === s ? "on-violet" : ""}" data-act="step" data-val="${s}">S${
+                `<button class="te-btn ${step === s ? "active" : ""}" data-act="step" data-val="${s}">s${
                   s + 1
                 }</button>`
             )
@@ -686,87 +678,98 @@ function renderDiodePane(container, state, callbacks) {
         </div>
       </div>
 
-      <div class="dt-banner ${esc(vm.bannerTone)}">
-        <span>${esc(vm.bannerLeft)}</span>
-        <span>[${esc(vm.bannerRight)}]</span>
+      ${bannerHtml}
+
+      <div class="readout-4">
+        <div class="rcell">
+          <div class="rcell-lbl">01 confirm vth</div>
+          <div class="rcell-val ${vm.confirm > 0 ? "amber" : ""}">${String(vm.confirm).padStart(2, "0")}</div>
+        </div>
+        <div class="rcell">
+          <div class="rcell-lbl">02 sealed out</div>
+          <div class="rcell-val ${vm.blocked ? "amber" : ""}">${String(vm.outbox).padStart(2, "0")}</div>
+        </div>
+        <div class="rcell">
+          <div class="rcell-lbl">03 claude in</div>
+          <div class="rcell-val">${String(vm.inbox).padStart(2, "0")}</div>
+        </div>
+        <div class="rcell">
+          <div class="rcell-lbl">04 budget / effort</div>
+          <div class="rcell-val">${esc(vm.month)} <span class="rcell-sub">${esc(vm.effort.toLowerCase())}</span></div>
+        </div>
       </div>
 
-      <div class="dt-sect-head">┌── <b>01 PN-JUNCTION CIRCUIT</b> ── AL-14 · W-04 사내원문·비밀 0바이트 ─┐</div>
+      <div class="dt-sect-head">
+        <span class="dt-sect-title">01 pn-junction</span>
+        <span class="dt-sect-sub">AL-14 · W-04 사내원문·비밀 0바이트</span>
+      </div>
       <div class="circuit-grid">
-        <div class="cnode anode">
-          <div style="color:var(--cyan);font-weight:700">╔ ANODE: CLAUDE</div>
-          <div style="color:var(--fg-dim);font-size:10.5px">OUT: ${esc(vm.claudeOut)}</div>
-          <div style="color:var(--emerald);font-size:10.5px">IN : ${esc(vm.claudeIn)}</div>
+        <div class="cnode">
+          <div class="cnode-title">anode / claude</div>
+          <div class="cnode-row">out: ${esc(vm.claudeOut)}</div>
+          <div class="cnode-row mist">in: ${esc(vm.claudeIn)}</div>
         </div>
         <div class="cnode chamber ${vm.blocked ? "blocked" : ""}">
-          <div style="color:var(--violet);font-weight:700">╠ DIODE AIRLOCK [▶│]</div>
-          <div style="font-size:10.5px">① ${esc(vm.chamberIn)}</div>
-          <div style="color:var(--crimson);font-weight:700;font-size:10.5px">${esc(vm.chamberShield)}</div>
-          <div style="color:var(--emerald);font-size:10.5px">② ${esc(vm.chamberOut)}</div>
+          <div class="cnode-title">diode airlock</div>
+          <div class="cnode-row mist">1. ${esc(vm.chamberIn)}</div>
+          <div class="cnode-row ${isWarning ? "amber" : ""}">${esc(vm.chamberShield)}</div>
+          <div class="cnode-row mist">2. ${esc(vm.chamberOut)}</div>
         </div>
-        <div class="cnode cathode">
-          <div style="color:var(--amber);font-weight:700">╗ CATHODE: WORKER</div>
-          <div style="font-size:10.5px">${esc(vm.workerJob)}</div>
-          <div style="color:var(--fg-dim);font-size:10.5px">${esc(vm.workerOut)}</div>
+        <div class="cnode">
+          <div class="cnode-title">cathode / internal agent</div>
+          <div class="cnode-row mist">${esc(vm.workerJob)}</div>
+          <div class="cnode-row">${esc(vm.workerOut)}</div>
         </div>
       </div>
 
       <div class="rail-strip">
         <div class="rail-line">
-          <span style="color:var(--cyan)">INBOUND </span>
-          <span style="color:${vm.blocked ? "var(--crimson)" : "var(--violet)"}">CLAUDE ${inRail}▶│${inRail}▶ OPENCODE</span>
-          <span class="chip ${vm.blocked ? "crimson" : vm.confirm > 0 ? "amber" : "cyan"}">${esc(vm.xrayInTag)}</span>
+          <span class="dt-label">inbound</span>
+          <span class="rail-track ${isWarning ? "amber" : ""}">claude ${inRail}|${inRail} internal</span>
+          <span class="te-tag ${isWarning ? "amber" : ""}">${esc(vm.xrayInTag)}</span>
         </div>
         <div class="rail-line">
-          <span style="color:var(--emerald)">OUTBOUND</span>
-          <span style="color:${vm.blocked ? "var(--crimson)" : "var(--emerald)"}">CLAUDE ◀${outRail}│◀${outRail} OPENCODE</span>
-          <span class="chip ${vm.blocked ? "crimson" : "emerald"}">${esc(vm.xrayOutTag)}</span>
+          <span class="dt-label">outbound</span>
+          <span class="rail-track ${vm.blocked ? "amber" : ""}">claude |${outRail}| internal</span>
+          <span class="te-tag ${vm.blocked ? "amber" : ""}">${esc(vm.xrayOutTag)}</span>
         </div>
       </div>
 
-      <div class="readout-4">
-        <div class="rcell"><div class="rcell-lbl">01 CONFIRM Vth</div><div class="rcell-val" style="color:var(--amber)">${String(
-          vm.confirm
-        ).padStart(2, "0")}</div></div>
-        <div class="rcell"><div class="rcell-lbl">02 SEALED OUT</div><div class="rcell-val" style="color:var(--violet)">${String(
-          vm.outbox
-        ).padStart(2, "0")}</div></div>
-        <div class="rcell"><div class="rcell-lbl">03 CLAUDE IN</div><div class="rcell-val" style="color:var(--emerald)">${String(
-          vm.inbox
-        ).padStart(2, "0")}</div></div>
-        <div class="rcell"><div class="rcell-lbl">04 BUDGET/EFF</div><div class="rcell-val" style="color:var(--cyan)">${esc(
-          vm.month
-        )} <span style="font-size:10px;color:var(--fg-dim)">${esc(vm.effort)}</span></div></div>
+      <div class="dt-sect-head">
+        <span class="dt-sect-title">02 mask &amp; seal x-ray</span>
+        <span class="dt-sect-sub">실제 사전단어 미표시 (구조 개념도)</span>
       </div>
-
-      <div class="dt-sect-head">├── <b>02 MASK &amp; SEAL X-RAY</b> ── 실제 사전단어 미표시 (구조 개념도) ──────┤</div>
       <div class="xray-table">
         <div class="xray-row">
-          <span style="color:var(--cyan)">INBOUND</span>
-          <span><span class="chip violet">⟦PH_0041⟧</span> ──DPAPI금고복원──▶ <span class="chip amber">사내식별자#1</span></span>
-          <span class="chip ${vm.blocked ? "crimson" : "emerald"}">${vm.blocked ? "U2 LOCK" : "UNSEAL"}</span>
+          <span class="dt-label">inbound</span>
+          <span><span class="te-tag">PH_0041</span> — DPAPI 금고복원 -> <span class="te-tag">사내식별자#1</span></span>
+          <span class="te-tag ${vm.blocked ? "amber" : "solid"}">${vm.blocked ? "U2 LOCK" : "UNSEAL"}</span>
         </div>
         <div class="xray-row">
-          <span style="color:var(--emerald)">OUTBOUND</span>
-          <span><span class="chip amber">사내식별자#1</span> ──사전마스킹·D7──▶ <span class="chip violet">⟦PH_0041⟧</span></span>
-          <span class="chip ${vm.blocked ? "crimson" : "violet"}">${vm.blocked ? "R1 DROP" : "MASKED"}</span>
+          <span class="dt-label">outbound</span>
+          <span><span class="te-tag">사내식별자#1</span> — 사전마스킹·D7 -> <span class="te-tag">PH_0041</span></span>
+          <span class="te-tag ${vm.blocked ? "amber" : ""}">${vm.blocked ? "R1 DROP" : "MASKED"}</span>
         </div>
         <div class="xray-row">
-          <span style="color:var(--emerald)">MANIFEST</span>
-          <span><span class="chip emerald">REPORT.md</span> ──SHA-256봉인──▶ <span class="chip ${
-            vm.blocked ? "crimson" : "emerald"
+          <span class="dt-label">manifest</span>
+          <span><span class="te-tag">REPORT.md</span> — SHA-256 봉인 -> <span class="te-tag ${
+            vm.blocked ? "amber" : ""
           }">${vm.blocked ? "0B REJECTED" : "sha256:9f84..c21a"}</span></span>
-          <span class="chip ${vm.blocked ? "crimson" : "emerald"}">${vm.blocked ? "BLOCKED" : "SEALED √"}</span>
+          <span class="te-tag ${vm.blocked ? "amber" : "solid"}">${vm.blocked ? "BLOCKED" : "SEALED"}</span>
         </div>
       </div>
 
-      <div class="dt-sect-head">├── <b>03 D1-D8 GATES &amp; DELEGATED WORKER</b> ─────────────────────────┤</div>
+      <div class="dt-sect-head">
+        <span class="dt-sect-title">03 d1–d8 gates &amp; internal agent</span>
+      </div>
       <div class="gate-strip">${gatesHtml}</div>
       ${workerHtml}
 
-      <div class="dt-sect-head">└── <b>04 AIRLOCK AUDIT TAIL</b> ───────────────────────────────────────┘</div>
+      <div class="dt-sect-head">
+        <span class="dt-sect-title">04 airlock audit</span>
+      </div>
       <div class="audit-box">${
-        evRows || '<span style="color:var(--fg-muted)">— 전이 이벤트 수신 대기 —</span>'
+        evRows || '<div class="audit-row"><span class="dt-label">전이 이벤트 수신 대기</span></div>'
       }</div>
     </div>
   `;
@@ -803,25 +806,29 @@ function renderOverviewPane(container, { panesMap, telemetry, onJumpPane, onSpaw
   const wrk = (telemetry && telemetry.worker) || {};
   const sessions = wrk.sessions || [];
 
-  const paneRows = panes
-    .map((p) => {
-      const roleCls =
-        p.role === "claude" ? "cyan" : p.role === "opencode" ? "amber" : "emerald";
-      const stChip = p.running
-        ? '<span class="chip emerald">● RUNNING</span>'
-        : `<span class="chip crimson">○ EXIT(${p.exit_code ?? 0})</span>`;
-      return `<tr>
-        <td><b>${esc(p.id)}</b></td>
-        <td><span class="chip ${roleCls}">${esc(String(p.role).toUpperCase())}</span></td>
-        <td>${esc(p.title)}</td>
-        <td>${p.cols}×${p.rows}</td>
-        <td>${stChip}</td>
-        <td style="color:var(--fg-dim)">${esc(p.cwd)}</td>
-        <td>
-          <button class="kcap on-cyan" data-jump="${esc(p.id)}">[JUMP ↵]</button>
-          ${!p.running ? `<button class="kcap on-amber" data-respawn="${esc(p.id)}">[RESPWN]</button>` : ""}
-        </td>
-      </tr>`;
+  const cardsHtml = panes
+    .map((p, idx) => {
+      const running = p.running !== false;
+      const stateTxt = running ? "running" : `exit(${p.exit_code ?? 0})`;
+      const roleStr = String(p.role || "shell").toLowerCase();
+      return `<article class="te-cat-card">
+        <div class="te-cat-viewport ${running ? "" : "warn"}">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:15px">
+            <span class="te-cat-num">${String(idx + 1).padStart(2, "0")}</span>
+            <span class="dt-label">${esc(roleStr)} · ${p.cols}x${p.rows}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:15px">
+            <span style="color:${running ? "var(--color-canvas-mist)" : "var(--color-amber)"}">${stateTxt}</span>
+            <span class="dt-label">${esc(p.id)}</span>
+          </div>
+        </div>
+        <div style="color:var(--color-canvas-mist)">${esc(p.title)}</div>
+        <div class="dt-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.cwd)}</div>
+        <div style="display:flex;gap:15px">
+          <button class="te-action-link" data-jump="${esc(p.id)}">jump to pane</button>
+          ${!running ? `<button class="te-action-link amber" data-respawn="${esc(p.id)}">respawn</button>` : ""}
+        </div>
+      </article>`;
     })
     .join("");
 
@@ -829,10 +836,10 @@ function renderOverviewPane(container, { panesMap, telemetry, onJumpPane, onSpaw
     .map(
       (s) => `<tr>
         <td>#${esc(s.id)}</td>
-        <td><span class="chip ${s.status === "busy" ? "amber" : "emerald"}">${esc(
+        <td><span class="te-tag ${s.status === "busy" ? "amber" : "solid"}">${esc(
         s.status.toUpperCase()
       )}</span></td>
-        <td>${s.diode_job ? `<span class="chip emerald">${esc(s.diode_job)}</span>` : "LOCAL"}</td>
+        <td>${s.diode_job ? `<span class="te-tag">${esc(s.diode_job)}</span>` : "local"}</td>
         <td>${esc(s.agent)}</td>
         <td>${s.tokens_in} / ${s.tokens_out}</td>
         <td>${s.todo_done}/${s.todo_total} ${esc(s.step || "")}</td>
@@ -842,43 +849,45 @@ function renderOverviewPane(container, { panesMap, telemetry, onJumpPane, onSpaw
 
   container.innerHTML = `
     <div class="overview-tui">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border:1px solid var(--line);padding:6px 8px;background:var(--bg-hdr)">
-        <div>
-          <span class="chip emerald">00:OVERVIEW</span>
-          <b>diode-mux SESSION CHOOSE-TREE</b>
-          <span style="color:var(--fg-dim)"> · PTY ${panes.length}개 · DIODE ${
-            dio.ok ? "ONLINE" : esc(dio.code || "STANDBY")
-          } · WORKER ${wrk.online ? esc(wrk.url || "ONLINE") : "STANDBY"}</span>
+      <div class="ov-shell">
+        <div class="ov-hero">
+          <div>
+            <h1 class="ov-title">session overview</h1>
+            <div class="dt-label">pty ${panes.length} · diode ${
+              dio.ok ? "online" : esc(dio.code || "standby").toLowerCase()
+            } · internal agent ${wrk.online ? esc(wrk.url || "online") : "standby"}</div>
+          </div>
+          <div class="ov-actions">
+            <button class="te-btn" data-spawn="shell">+ shell pty</button>
+            <button class="te-btn" data-spawn="opencode">+ opencode pty</button>
+            <button class="te-btn" data-spawn="claude">+ claude gated pty</button>
+          </div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="kcap on-emerald" data-spawn="shell">[+ SHELL PTY]</button>
-          <button class="kcap on-amber" data-spawn="opencode">[+ OPENCODE PTY]</button>
-          <button class="kcap on-cyan" data-spawn="claude">[+ CLAUDE GATED PTY]</button>
-        </div>
-      </div>
 
-      <div class="dt-sect-head">┌── <b>01 LIVE PTY MULTIPLEXER PANES</b> ── 클릭 시 해당 패인으로 즉시 이동 ──┐</div>
-      <table class="ov-table">
-        <thead>
-          <tr><th>PANE</th><th>ROLE</th><th>TITLE</th><th>TTY</th><th>STATE</th><th>CWD</th><th>ACTION</th></tr>
-        </thead>
-        <tbody>
-          ${paneRows || '<tr><td colspan="7" style="color:var(--fg-muted)">활성 PTY 패인이 없습니다.</td></tr>'}
-        </tbody>
-      </table>
-
-      <div class="dt-sect-head">┌── <b>02 DELEGATED OPENCODE WORKER SESSIONS</b> ─────────────────────────┐</div>
-      <table class="ov-table">
-        <thead>
-          <tr><th>SESS</th><th>STATUS</th><th>ORIGIN</th><th>AGENT</th><th>IN / OUT</th><th>PROGRESS</th></tr>
-        </thead>
-        <tbody>
+        <section>
+          <h2 class="ov-section-title">01 live pty multiplexer panes</h2>
           ${
-            sessRows ||
-            '<tr><td colspan="6" style="color:var(--fg-muted)">감지된 내부 opencode 세션이 없습니다 (127.0.0.1 로컬 폴링 대기).</td></tr>'
+            cardsHtml
+              ? `<div class="te-grid-3">${cardsHtml}</div>`
+              : '<div class="dt-label">활성 PTY 패인이 없습니다.</div>'
           }
-        </tbody>
-      </table>
+        </section>
+
+        <section>
+          <h2 class="ov-section-title">02 delegated internal agent sessions</h2>
+          <table class="ov-table">
+            <thead>
+              <tr><th>sess</th><th>status</th><th>origin</th><th>agent</th><th>in / out</th><th>progress</th></tr>
+            </thead>
+            <tbody>
+              ${
+                sessRows ||
+                '<tr><td colspan="6" style="color:var(--color-graphite)">감지된 내부 opencode 세션이 없습니다 (127.0.0.1 로컬 폴링 대기).</td></tr>'
+              }
+            </tbody>
+          </table>
+        </section>
+      </div>
     </div>
   `;
 
@@ -1446,29 +1455,30 @@ class TmuxKeymap {
     const titleStr = (meta && meta.title) || node.title || role;
     const cwdStr = meta && meta.cwd ? ` · ${meta.cwd}` : "";
     const exitCodeStr = escHtml(meta && meta.exit_code != null ? meta.exit_code : 0);
-    const runBadge =
+    const isExited = node.kind === "pty" && meta && meta.running === false;
+    const stateLabel =
       node.kind === "pty"
-        ? meta && meta.running === false
-          ? `<span class="chip crimson">EXIT(${exitCodeStr})</span>`
-          : `<span class="chip emerald">PTY ●</span>`
+        ? isExited
+          ? `exit(${exitCodeStr})`
+          : "pty live"
         : node.kind === "diode"
-        ? `<span class="chip violet">AIRLOCK</span>`
-        : `<span class="chip emerald">TREE</span>`;
+        ? "airlock"
+        : "catalogue";
 
     hdr.innerHTML = `
       <div class="pane-bar-left">
-        <span class="pane-idx">${String(idxNum).padStart(2, "0")}:${escHtml(role.toUpperCase())}</span>
-        <b>${escHtml(titleStr)}</b>
+        <span class="pane-idx">${String(idxNum).padStart(2, "0")} / ${escHtml(role.toLowerCase())}</span>
+        <span class="pane-title">${escHtml(titleStr)}</span>
         <span class="pane-cwd">${escHtml(cwdStr)}</span>
       </div>
       <div class="pane-bar-right">
-        ${runBadge}
+        <span class="pane-state ${isExited ? "warn" : ""}">${stateLabel}</span>
         ${
           winObj.idx !== 0
-            ? `<button class="tbtn" data-pbtn="vsplit" title="좌우 분할 (^B %)">[%]</button>
-               <button class="tbtn" data-pbtn="hsplit" title="상하 분할 (^B &quot;)">[&quot;]</button>
-               <button class="tbtn ${winObj.zoomedId === node.id ? "active" : ""}" data-pbtn="zoom" title="패인 줌 (^B z)">[Z]</button>
-               <button class="tbtn danger" data-pbtn="close" title="패인 닫기 (^B x)">[×]</button>`
+            ? `<button class="tbtn" data-pbtn="vsplit" title="좌우 분할 (^B %)">split v</button>
+               <button class="tbtn" data-pbtn="hsplit" title="상하 분할 (^B &quot;)">split h</button>
+               <button class="tbtn ${winObj.zoomedId === node.id ? "active" : ""}" data-pbtn="zoom" title="패인 줌 (^B z)">zoom</button>
+               <button class="tbtn danger" data-pbtn="close" title="패인 닫기 (^B x)">close</button>`
             : ""
         }
       </div>
@@ -1477,12 +1487,14 @@ class TmuxKeymap {
     hdr.querySelectorAll("[data-pbtn]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
+        btn.blur();
         winObj.focusedId = node.id;
         const act = btn.dataset.pbtn;
         if (act === "vsplit") keymap.actions.splitFocused("h", "shell");
         else if (act === "hsplit") keymap.actions.splitFocused("v", "shell");
         else if (act === "zoom") keymap.actions.toggleZoom();
         else if (act === "close") keymap.actions.closeFocusedPane();
+        focusActivePane();
       });
     });
 
@@ -1503,13 +1515,13 @@ class TmuxKeymap {
         });
       } else {
         mount.innerHTML =
-          '<div style="padding:8px;color:var(--fg-dim)">[PTY connecting…]</div>';
+          '<div style="padding:15px;color:var(--color-graphite)">pty connecting...</div>';
       }
       if (meta && meta.running === false) {
         const strip = document.createElement("div");
         strip.className = "pty-exit-strip";
         strip.innerHTML = `<span>프로세스 종료됨 (exit ${exitCodeStr})</span>
-          <button class="kcap on-amber">[RESPAWN ↵]</button>`;
+          <button class="te-btn-solid">respawn</button>`;
         strip.querySelector("button").addEventListener("click", () => {
           wsSend({ type: "respawn", pane_id: node.paneId });
         });
@@ -1537,15 +1549,108 @@ class TmuxKeymap {
     return paneEl;
   }
 
+  const NAV_ICONS = {
+    overview: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="4" height="14"/><rect x="8" y="3" width="4" height="14"/><rect x="14" y="3" width="4" height="14"/></svg>`,
+    workspace: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><line x1="10" y1="3" x2="10" y2="17"/><line x1="10" y1="10" x2="18" y2="10"/></svg>`,
+    splitV: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><line x1="10" y1="3" x2="10" y2="17"/></svg>`,
+    splitH: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><line x1="2" y1="10" x2="18" y2="10"/></svg>`,
+    diode: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><line x1="2" y1="10" x2="7" y2="10"/><polygon points="7,5 13,10 7,15"/><line x1="13" y1="5" x2="13" y2="15"/><line x1="13" y1="10" x2="18" y2="10"/></svg>`,
+    newWin: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/><line x1="10" y1="6" x2="10" y2="14"/><line x1="6" y1="10" x2="14" y2="10"/></svg>`,
+    help: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/><polyline points="8,8 8,7 12,7 12,10 10,10 10,12"/><line x1="10" y1="13.5" x2="10" y2="14.5"/></svg>`,
+    shutdown: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><polygon points="10,3 18,17 2,17"/><line x1="10" y1="8" x2="10" y2="13"/><line x1="10" y1="14.5" x2="10" y2="15.5"/></svg>`,
+  };
+
+  function renderTopNav() {
+    const nav = document.getElementById("te-nav");
+    if (!nav) return;
+    const isStopped = state.modal === "stopped";
+    const items = [
+      { id: "overview", label: "overview", icon: NAV_ICONS.overview, active: state.activeWinIdx === 0 && !state.modal },
+      { id: "workspace", label: "workspace", icon: NAV_ICONS.workspace, active: state.activeWinIdx !== 0 && !state.modal },
+      { id: "split-v", label: "split v", icon: NAV_ICONS.splitV, active: false },
+      { id: "split-h", label: "split h", icon: NAV_ICONS.splitH, active: false },
+      { id: "diode", label: "diode", icon: NAV_ICONS.diode, active: false },
+      { id: "new-win", label: "new win", icon: NAV_ICONS.newWin, active: false },
+      { id: "help", label: "help", icon: NAV_ICONS.help, active: state.modal === "help" },
+      { id: "shutdown", label: "shutdown", icon: NAV_ICONS.shutdown, active: state.modal === "shutdown", danger: true },
+    ];
+    nav.innerHTML = `
+      <div class="te-nav-brand">
+        <span class="te-wordmark">diode — mux</span>
+        <span class="te-wordmark-meta">airlock · 127.0.0.1</span>
+      </div>
+      <nav class="te-nav-items" aria-label="instrument sections">
+        ${items
+          .map(
+            (it) =>
+              `<button class="te-nav-item ${it.active ? "active" : ""} ${it.danger ? "te-nav-danger" : ""}" data-nav="${it.id}" ${
+                isStopped ? "disabled" : ""
+              }>${it.icon}<span class="te-nav-lbl">${it.label}</span></button>`
+          )
+          .join("")}
+      </nav>
+    `;
+
+    nav.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        btn.blur();
+        if (state.modal === "stopped") return;
+        const id = btn.dataset.nav;
+        if (id === "help") {
+          state.modal = state.modal === "help" ? null : "help";
+          renderModal();
+          if (!state.modal) focusActivePane();
+          return;
+        }
+        if (id === "shutdown") {
+          state.modal = state.modal === "shutdown" ? null : "shutdown";
+          renderModal();
+          if (!state.modal) focusActivePane();
+          return;
+        }
+        state.modal = null;
+        if (id === "overview") {
+          state.activeWinIdx = 0;
+          renderAll();
+        } else if (id === "workspace") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderAll();
+          focusActivePane();
+        } else if (id === "split-v") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderModal();
+          keymap.actions.splitFocused("h", "shell");
+          renderTopNav();
+          focusActivePane();
+        } else if (id === "split-h") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderModal();
+          keymap.actions.splitFocused("v", "shell");
+          renderTopNav();
+          focusActivePane();
+        } else if (id === "diode") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderModal();
+          keymap.actions.splitDiode();
+          renderTopNav();
+          focusActivePane();
+        } else if (id === "new-win") {
+          keymap.actions.newWindow();
+          focusActivePane();
+        }
+      });
+    });
+  }
+
   function renderWorkspace() {
     const stage = document.getElementById("mux-stage");
     stage.innerHTML = "";
     const w = activeWin();
     if (!w.root) {
       const empty = document.createElement("div");
-      empty.style.padding = "16px";
-      empty.style.color = "var(--fg-dim)";
-      empty.innerHTML = `활성 패인이 없습니다. <button class="kcap on-emerald" id="empty-spawn">[+ 새 로컬 셸 패인 열기]</button>`;
+      empty.style.padding = "22px";
+      empty.style.color = "var(--color-graphite)";
+      empty.innerHTML = `활성 패인이 없습니다. <button class="te-btn" id="empty-spawn">+ 새 로컬 셸 패인 열기</button>`;
       stage.appendChild(empty);
       const btn = document.getElementById("empty-spawn");
       if (btn) {
@@ -1596,48 +1701,46 @@ class TmuxKeymap {
     const wrk = (state.telemetry && state.telemetry.worker) || {};
     const d = dio.data || {};
     const q = d.queue || { confirm: 0, outbox: 0, inbox: 0 };
-    const belt = dio.ok ? String(d.seatbelt || "on").toUpperCase() : "SIM";
+    const belt = dio.ok ? String(d.seatbelt || "on").toLowerCase() : "sim";
     const roomTxt =
-      dio.ok && d.room ? d.room.profile.toUpperCase() : state.diodeUi.mode.toUpperCase();
+      dio.ok && d.room ? d.room.profile.toLowerCase() : state.diodeUi.mode.toLowerCase();
 
     const tabsHtml = state.windows
       .map((w) => {
         const isAct = w.idx === state.activeWinIdx;
-        const zMark = w.zoomedId ? "Z" : "";
+        const zMark = w.zoomedId ? " [z]" : "";
         return `<button class="tmux-tab ${isAct ? "active" : ""}" data-win="${w.idx}">${w.idx}:${escHtml(
           w.name
-        )}${isAct ? "*" : ""}${zMark}</button>`;
+        )}${zMark}</button>`;
       })
       .join("");
 
     bar.innerHTML = `
       <div class="tmux-left">
-        <span class="tmux-sess">[diode-mux]</span>
         ${tabsHtml}
-        <button class="tmux-tab" id="btn-new-win" title="새 셸 윈도우 (^B c)">[+]</button>
+        <button class="tmux-tab" id="btn-new-win" title="새 셸 윈도우 (^B c)">+</button>
       </div>
       <div class="tmux-right">
         ${
           state.lastError
-            ? `<span class="tmux-seg" style="color:var(--crimson)">ERR:${escHtml(
-                state.lastError
-              )}</span>`
+            ? `<span class="tmux-seg amber">err:${escHtml(state.lastError)}</span>`
             : ""
         }
         <span class="tmux-seg ${state.prefixArmed ? "prefix-armed" : ""}">${
-          state.prefixArmed ? "^B:PREFIX!" : "^B:tmux"
+          state.prefixArmed ? "^b:prefix" : "^b:tmux"
         }</span>
-        <span class="tmux-seg" style="color:${
-          state.connected ? "var(--emerald)" : "var(--amber)"
-        }">${state.connected ? "WS:LIVE" : "WS:INIT"}</span>
-        <span class="tmux-seg">ROOM:${escHtml(roomTxt)}</span>
-        <span class="tmux-seg">BELT:${escHtml(belt)}</span>
-        <span class="tmux-seg" style="color:${
-          q.confirm > 0 ? "var(--amber)" : "var(--fg-dim)"
-        }">Vth:${String(q.confirm).padStart(2, "0")}</span>
-        <span class="tmux-seg">WRK:${wrk.online ? "ONLINE" : "STANDBY"}</span>
-        <button class="tmux-seg" id="btn-help" style="color:var(--cyan)">[?:help]</button>
-        <button class="tmux-seg" id="btn-quit" style="color:var(--crimson)">[SHUTDOWN]</button>
+        <span class="tmux-seg ${state.connected ? "" : "amber"}">${
+      state.connected ? "ws:live" : "ws:init"
+    }</span>
+        <span class="tmux-seg">room:${escHtml(roomTxt)}</span>
+        <span class="tmux-seg">belt:${escHtml(belt)}</span>
+        <span class="tmux-seg ${q.confirm > 0 ? "amber" : ""}">vth:${String(q.confirm).padStart(
+      2,
+      "0"
+    )}</span>
+        <span class="tmux-seg">wrk:${wrk.online ? "online" : "standby"}</span>
+        <button class="tmux-seg te-action-link" id="btn-help">?:help</button>
+        <button class="tmux-seg te-action-link amber" id="btn-quit">shutdown</button>
       </div>
     `;
 
@@ -1661,6 +1764,7 @@ class TmuxKeymap {
   }
 
   function renderModal() {
+    renderTopNav();
     const host = document.getElementById("modal-host");
     if (!state.modal) {
       host.innerHTML = "";
@@ -1670,22 +1774,21 @@ class TmuxKeymap {
       host.innerHTML = `
         <div class="term-modal-backdrop" id="modal-bg">
           <div class="term-modal">
-            <div style="color:var(--cyan);font-weight:700;margin-bottom:6px">╔══ diode-mux // tmux KEYBINDINGS &amp; AIRLOCK GUIDE ══╗</div>
-            <pre style="white-space:pre-wrap;color:var(--fg);line-height:1.5">
-Ctrl+B  %       현재 패인을 좌우 분할 (새 로컬 셸 PTY)
-Ctrl+B  "       현재 패인을 상하 분할 (새 로컬 셸 PTY)
-Ctrl+B  d       현재 패인 옆에 DIODE Airlock 회로판 패인 추가
-Ctrl+B  방향키   패인 간 포커스 이동 (또는 Ctrl+B o)
-Ctrl+B  z       현재 패인 전체화면 Zoom 토글
-Ctrl+B  c       새 터미널 윈도우(탭) 생성
-Ctrl+B  0..9    하단 윈도우 탭 즉시 전환 (0 = overview 트리)
-Ctrl+B  x       포커스된 패인 종료 및 닫기
-Ctrl+B  Q       diode-mux 서버 및 모든 자식 PTY 완전 종료
-Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
-
-[DIODE 패인 포커스 시]  L: 실시간 연동  │  1 / 2 / 3: 봉인·Vth·차단 시뮬레이터</pre>
-            <div style="margin-top:8px;text-align:right">
-              <button class="kcap on-cyan" id="modal-close">[ESC / 닫기]</button>
+            <div class="te-modal-title">keybindings &amp; airlock guide</div>
+            <div class="te-key-grid">
+              <div class="te-key-k">ctrl+b %</div><div class="te-key-v">현재 패인을 좌우 분할 (새 로컬 셸 PTY)</div>
+              <div class="te-key-k">ctrl+b "</div><div class="te-key-v">현재 패인을 상하 분할 (새 로컬 셸 PTY)</div>
+              <div class="te-key-k">ctrl+b d</div><div class="te-key-v">현재 패인 옆에 diode airlock 데이터시트 추가</div>
+              <div class="te-key-k">ctrl+b arrows / o</div><div class="te-key-v">패인 간 포커스 이동</div>
+              <div class="te-key-k">ctrl+b z</div><div class="te-key-v">현재 패인 전체화면 zoom 토글</div>
+              <div class="te-key-k">ctrl+b c / 0..9</div><div class="te-key-v">새 윈도우 생성 · 하단 탭 전환 (0 = overview)</div>
+              <div class="te-key-k">ctrl+b x</div><div class="te-key-v">포커스된 패인 종료 및 닫기</div>
+              <div class="te-key-k">ctrl+b q</div><div class="te-key-v">diode-mux 서버 및 모든 자식 PTY 완전 종료</div>
+              <div class="te-key-k">ctrl+b ctrl+b</div><div class="te-key-v">실제 터미널(PTY)로 ctrl+b 문자 전달</div>
+              <div class="te-key-k">[diode] l / 1 / 2 / 3</div><div class="te-key-v">실시간 연동 · 봉인왕복 · Vth 대기 · 차단 시연</div>
+            </div>
+            <div style="display:flex;justify-content:flex-end">
+              <button class="te-btn-solid" id="modal-close">close (esc)</button>
             </div>
           </div>
         </div>
@@ -1693,22 +1796,37 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
       document.getElementById("modal-close").addEventListener("click", () => {
         state.modal = null;
         renderModal();
+        focusActivePane();
       });
       document.getElementById("modal-bg").addEventListener("click", (e) => {
         if (e.target.id === "modal-bg") {
           state.modal = null;
           renderModal();
+          focusActivePane();
         }
       });
     } else if (state.modal === "shutdown") {
       host.innerHTML = `
         <div class="term-modal-backdrop">
-          <div class="term-modal" style="border-color:var(--crimson)">
-            <div style="color:var(--crimson);font-weight:700;margin-bottom:6px">╔══ CONFIRM SERVER SHUTDOWN (^B Q) ══╗</div>
-            <p style="margin-bottom:10px">실행 중인 모든 PTY 세션(Claude / opencode / Shell)과 diode-mux 백그라운드 서버를 완전히 종료할까요?<br/><span style="color:var(--fg-dim)">(단순히 창만 닫으면 세션이 유지되어 다시 실행 시 tmux attach 처럼 복원됩니다.)</span></p>
-            <div style="display:flex;justify-content:flex-end;gap:8px">
-              <button class="kcap" id="sd-cancel">[N: 취소]</button>
-              <button class="kcap on-crimson" id="sd-yes">[Y: 전체 종료]</button>
+          <div class="te-shutdown-modal" role="dialog" aria-modal="true" aria-label="confirm server shutdown">
+            <div class="te-shutdown-head">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" style="flex:0 0 48px" aria-hidden="true">
+                <polygon points="24,4 46,43 2,43"/>
+                <line x1="20" y1="20" x2="20" y2="33"/>
+                <line x1="23" y1="18" x2="23" y2="33"/>
+                <line x1="26" y1="19" x2="26" y2="33"/>
+                <line x1="29" y1="22" x2="29" y2="34"/>
+                <rect x="19" y="29" width="11" height="8"/>
+              </svg>
+              <div>
+                <div class="te-modal-title">confirm server shutdown (^b q)</div>
+                <p style="margin-top:8px">실행 중인 모든 PTY 세션(Claude / opencode / Shell)과 diode-mux 백그라운드 서버를 완전히 종료할까요?</p>
+                <p style="margin-top:6px">단순히 브라우저 창만 닫으면 세션은 유지되어 재실행 시 복원됩니다.</p>
+              </div>
+            </div>
+            <div class="te-shutdown-actions">
+              <button class="te-btn-text" id="sd-cancel">cancel (n)</button>
+              <button class="te-btn-solid" id="sd-yes">shutdown all (y)</button>
             </div>
           </div>
         </div>
@@ -1716,6 +1834,7 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
       document.getElementById("sd-cancel").addEventListener("click", () => {
         state.modal = null;
         renderModal();
+        focusActivePane();
       });
       document.getElementById("sd-yes").addEventListener("click", () => {
         wsSend({ type: "shutdown" });
@@ -1725,9 +1844,9 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
     } else if (state.modal === "stopped") {
       host.innerHTML = `
         <div class="term-modal-backdrop">
-          <div class="term-modal" style="border-color:var(--amber)">
-            <div style="color:var(--amber);font-weight:700">[diode-mux STOPPED]</div>
-            <p style="margin-top:6px">서버와 모든 PTY 자식 프로세스가 정상 종료되었습니다. 이제 이 창을 닫으셔도 됩니다.</p>
+          <div class="term-modal amber-edge">
+            <div class="te-modal-title" style="color:var(--color-amber)">diode-mux stopped</div>
+            <p style="color:var(--color-graphite)">서버와 모든 PTY 자식 프로세스가 정상 종료되었습니다. 이제 이 창을 닫으셔도 됩니다.</p>
           </div>
         </div>
       `;
@@ -1735,6 +1854,7 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
   }
 
   function renderAll() {
+    renderTopNav();
     renderWorkspace();
     renderStatusBar();
     renderModal();

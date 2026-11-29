@@ -274,6 +274,158 @@ function test_dist_bundle_enforces_terminal_anti_goals() {
   console.log("PASS: test_dist_bundle_enforces_terminal_anti_goals");
 }
 
+async function test_te_carbon_dark_tokens_and_anti_goals() {
+  const customCss = fs.readFileSync(
+    path.join(WEB_ROOT, "styles", "terminal.css"),
+    "utf8"
+  );
+  const indexHtml = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+  const ptyJs = fs.readFileSync(
+    path.join(WEB_ROOT, "src", "pty_pane.js"),
+    "utf8"
+  );
+  const diodeJs = fs.readFileSync(
+    path.join(WEB_ROOT, "src", "diode_pane.js"),
+    "utf8"
+  );
+  const overviewJs = fs.readFileSync(
+    path.join(WEB_ROOT, "src", "overview_pane.js"),
+    "utf8"
+  );
+  const appJs = fs.readFileSync(path.join(WEB_ROOT, "src", "app.js"), "utf8");
+
+  for (const token of [
+    "--color-carbon: #0f0e12",
+    "--color-ink-black: #000000",
+    "--color-canvas-mist: #f6f8f7",
+    "--color-graphite: #b2b2b2",
+    "--color-hairline: #26252b",
+    "--color-amber: #f0a800",
+    "--font-weight-thin: 100",
+    "--font-weight-light: 300",
+    "--text-caption: 13px",
+    "--text-heading-lg: 40px",
+    "--spacing-15: 15px",
+    "--spacing-22: 22px",
+    "--spacing-33: 33px",
+    "--spacing-66: 66px",
+  ]) {
+    assert.equal(
+      customCss.includes(token),
+      true,
+      `terminal.css missing TE token: ${token}`
+    );
+  }
+
+  for (const [label, src] of [
+    ["styles/terminal.css", customCss],
+    ["src/pty_pane.js", ptyJs],
+    ["src/diode_pane.js", diodeJs],
+    ["src/overview_pane.js", overviewJs],
+    ["src/app.js", appJs],
+  ]) {
+    for (const banned of [
+      "--crimson",
+      "--cyan",
+      "--violet",
+      "--emerald",
+      "#fb7185",
+      "#22d3ee",
+      "#c084fc",
+      "#34d399",
+      "linear-gradient",
+      "radial-gradient",
+      "<b>",
+      "</b>",
+      "╔",
+      "╗",
+      "╚",
+      "╝",
+      "┌──",
+      "└──",
+    ]) {
+      assert.equal(
+        src.includes(banned),
+        false,
+        `${label} contains banned token/markup: ${banned}`
+      );
+    }
+    assert.equal(
+      /font-weight\s*:\s*(?:[4-9]\d\d|bold)/i.test(src),
+      false,
+      `${label} contains font-weight > 300`
+    );
+  }
+
+  for (const mountTag of [
+    '<header class="te-nav" id="te-nav"',
+    '<main class="mux-stage" id="mux-stage"',
+    '<footer class="tmux-bar" id="tmux-bar"',
+  ]) {
+    assert.equal(
+      indexHtml.includes(mountTag),
+      true,
+      `index.html missing mount element: ${mountTag}`
+    );
+  }
+
+  for (const expected of [
+    'background: "#000000"',
+    'foreground: "#f6f8f7"',
+    'cursor: "#f0a800"',
+    'red: "#f0a800"',
+  ]) {
+    assert.equal(
+      ptyJs.includes(expected),
+      true,
+      `pty_pane.js XTERM_THEME missing ${expected}`
+    );
+  }
+
+  const { renderDiodePane } = await import("../src/diode_pane.js");
+  const renderHtml = (mode) => {
+    let html = "";
+    const container = {
+      firstElementChild: null,
+      get innerHTML() {
+        return html;
+      },
+      set innerHTML(v) {
+        html = v;
+        this.firstElementChild = { scrollTop: 0 };
+      },
+      querySelectorAll() {
+        return [];
+      },
+    };
+    renderDiodePane(
+      container,
+      { mode, step: 2, tick: 1, telemetry: null },
+      { onSetMode() {}, onSetStep() {} }
+    );
+    return html;
+  };
+
+  for (const warnMode of ["confirm", "blocked"]) {
+    const out = renderHtml(warnMode);
+    assert.equal(
+      out.includes("te-amber-callout"),
+      true,
+      `mode=${warnMode} must render .te-amber-callout`
+    );
+    assert.equal(out.includes("<svg"), true, `mode=${warnMode} must include warning SVG`);
+    assert.equal(/<b>|font-weight\s*:\s*700/i.test(out), false);
+  }
+  const fwdOut = renderHtml("forward");
+  assert.equal(
+    fwdOut.includes("te-amber-callout"),
+    false,
+    "mode=forward must not render .te-amber-callout"
+  );
+  assert.equal(/<b>|font-weight\s*:\s*700/i.test(fwdOut), false);
+  console.log("PASS: test_te_carbon_dark_tokens_and_anti_goals");
+}
+
 await test_b64_to_uint8array_roundtrip();
 await test_mux_tree_split_focus_zoom_and_remove();
 await test_pty_controller_reattaches_existing_element_on_remount();
@@ -281,4 +433,5 @@ await test_keymap_modal_traps_all_keys_and_hangul_ctrl_b();
 await test_escape_html_and_attach_reconnect_tracker();
 await test_diode_pane_tick_preserves_scroll_and_no_flex_squish();
 test_dist_bundle_enforces_terminal_anti_goals();
-console.log("ALL FRONTEND TESTS PASSED (7/7)");
+await test_te_carbon_dark_tokens_and_anti_goals();
+console.log("ALL FRONTEND TESTS PASSED (8/8)");

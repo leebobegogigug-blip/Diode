@@ -193,7 +193,7 @@ fn gated_banner_shell_spec(
             program: "/bin/sh".into(),
             args: vec![
                 "-c".into(),
-                "printf '\\033[1;33m%s\\033[0m\\r\\n\\r\\n' \"$DIODE_MUX_BANNER\"; exec \"$DIODE_MUX_FALLBACK_SHELL\"".into(),
+                "printf '\\033[33m%s\\033[0m\\r\\n\\r\\n' \"$DIODE_MUX_BANNER\"; exec \"$DIODE_MUX_FALLBACK_SHELL\"".into(),
             ],
             cwd,
             env,
@@ -244,7 +244,7 @@ fn gt3_confirm_shell_spec(
     {
         let (sh, _) = default_shell_cmd();
         env.push(("DIODE_MUX_FALLBACK_SHELL".to_string(), sh));
-        let script = "printf '\\033[1;33m[GT-3 WARNING] Not a clean room: %s\\033[0m\\r\\n' \"$DIODE_MUX_TARGET_ROOM\"; \
+        let script = "printf '\\033[33m[GT-3 WARNING] Not a clean room: %s\\033[0m\\r\\n' \"$DIODE_MUX_TARGET_ROOM\"; \
              printf '원자료가 있는 폴더면 여기서 멈추세요. Launch %s? [y/N]: ' \"$DIODE_MUX_CLAUDE_CMD\"; \
              read ans; \
              if [ \"$ans\" = \"y\" ] || [ \"$ans\" = \"Y\" ]; then exec \"$DIODE_MUX_CLAUDE_CMD\"; \
@@ -275,7 +275,7 @@ fn worker_fallback_shell_spec(target_work: PathBuf, work_label: &str, cols: u16,
             program: "/bin/sh".into(),
             args: vec![
                 "-c".into(),
-                "printf '\\033[1;36m[INSIDE WORKER PTY]\\033[0m cwd: %s\\r\\n\\033[90mopencode not in PATH — interactive worker shell ready.\\033[0m\\r\\n\\r\\n' \"$DIODE_MUX_WORK_CWD\"; exec \"$DIODE_MUX_FALLBACK_SHELL\"".into(),
+                "printf '\\033[37m[INSIDE WORKER PTY]\\033[0m cwd: %s\\r\\n\\033[90mopencode not in PATH — interactive worker shell ready.\\033[0m\\r\\n\\r\\n' \"$DIODE_MUX_WORK_CWD\"; exec \"$DIODE_MUX_FALLBACK_SHELL\"".into(),
             ],
             cwd: target_work,
             env: vec![

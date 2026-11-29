@@ -446,29 +446,30 @@ import { TmuxKeymap } from "./keymap.js";
     const titleStr = (meta && meta.title) || node.title || role;
     const cwdStr = meta && meta.cwd ? ` · ${meta.cwd}` : "";
     const exitCodeStr = escHtml(meta && meta.exit_code != null ? meta.exit_code : 0);
-    const runBadge =
+    const isExited = node.kind === "pty" && meta && meta.running === false;
+    const stateLabel =
       node.kind === "pty"
-        ? meta && meta.running === false
-          ? `<span class="chip crimson">EXIT(${exitCodeStr})</span>`
-          : `<span class="chip emerald">PTY ●</span>`
+        ? isExited
+          ? `exit(${exitCodeStr})`
+          : "pty live"
         : node.kind === "diode"
-        ? `<span class="chip violet">AIRLOCK</span>`
-        : `<span class="chip emerald">TREE</span>`;
+        ? "airlock"
+        : "catalogue";
 
     hdr.innerHTML = `
       <div class="pane-bar-left">
-        <span class="pane-idx">${String(idxNum).padStart(2, "0")}:${escHtml(role.toUpperCase())}</span>
-        <b>${escHtml(titleStr)}</b>
+        <span class="pane-idx">${String(idxNum).padStart(2, "0")} / ${escHtml(role.toLowerCase())}</span>
+        <span class="pane-title">${escHtml(titleStr)}</span>
         <span class="pane-cwd">${escHtml(cwdStr)}</span>
       </div>
       <div class="pane-bar-right">
-        ${runBadge}
+        <span class="pane-state ${isExited ? "warn" : ""}">${stateLabel}</span>
         ${
           winObj.idx !== 0
-            ? `<button class="tbtn" data-pbtn="vsplit" title="좌우 분할 (^B %)">[%]</button>
-               <button class="tbtn" data-pbtn="hsplit" title="상하 분할 (^B &quot;)">[&quot;]</button>
-               <button class="tbtn ${winObj.zoomedId === node.id ? "active" : ""}" data-pbtn="zoom" title="패인 줌 (^B z)">[Z]</button>
-               <button class="tbtn danger" data-pbtn="close" title="패인 닫기 (^B x)">[×]</button>`
+            ? `<button class="tbtn" data-pbtn="vsplit" title="좌우 분할 (^B %)">split v</button>
+               <button class="tbtn" data-pbtn="hsplit" title="상하 분할 (^B &quot;)">split h</button>
+               <button class="tbtn ${winObj.zoomedId === node.id ? "active" : ""}" data-pbtn="zoom" title="패인 줌 (^B z)">zoom</button>
+               <button class="tbtn danger" data-pbtn="close" title="패인 닫기 (^B x)">close</button>`
             : ""
         }
       </div>
@@ -477,12 +478,14 @@ import { TmuxKeymap } from "./keymap.js";
     hdr.querySelectorAll("[data-pbtn]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
+        btn.blur();
         winObj.focusedId = node.id;
         const act = btn.dataset.pbtn;
         if (act === "vsplit") keymap.actions.splitFocused("h", "shell");
         else if (act === "hsplit") keymap.actions.splitFocused("v", "shell");
         else if (act === "zoom") keymap.actions.toggleZoom();
         else if (act === "close") keymap.actions.closeFocusedPane();
+        focusActivePane();
       });
     });
 
@@ -503,13 +506,13 @@ import { TmuxKeymap } from "./keymap.js";
         });
       } else {
         mount.innerHTML =
-          '<div style="padding:8px;color:var(--fg-dim)">[PTY connecting…]</div>';
+          '<div style="padding:15px;color:var(--color-graphite)">pty connecting...</div>';
       }
       if (meta && meta.running === false) {
         const strip = document.createElement("div");
         strip.className = "pty-exit-strip";
         strip.innerHTML = `<span>프로세스 종료됨 (exit ${exitCodeStr})</span>
-          <button class="kcap on-amber">[RESPAWN ↵]</button>`;
+          <button class="te-btn-solid">respawn</button>`;
         strip.querySelector("button").addEventListener("click", () => {
           wsSend({ type: "respawn", pane_id: node.paneId });
         });
@@ -537,15 +540,108 @@ import { TmuxKeymap } from "./keymap.js";
     return paneEl;
   }
 
+  const NAV_ICONS = {
+    overview: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="4" height="14"/><rect x="8" y="3" width="4" height="14"/><rect x="14" y="3" width="4" height="14"/></svg>`,
+    workspace: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><line x1="10" y1="3" x2="10" y2="17"/><line x1="10" y1="10" x2="18" y2="10"/></svg>`,
+    splitV: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><line x1="10" y1="3" x2="10" y2="17"/></svg>`,
+    splitH: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><line x1="2" y1="10" x2="18" y2="10"/></svg>`,
+    diode: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><line x1="2" y1="10" x2="7" y2="10"/><polygon points="7,5 13,10 7,15"/><line x1="13" y1="5" x2="13" y2="15"/><line x1="13" y1="10" x2="18" y2="10"/></svg>`,
+    newWin: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/><line x1="10" y1="6" x2="10" y2="14"/><line x1="6" y1="10" x2="14" y2="10"/></svg>`,
+    help: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/><polyline points="8,8 8,7 12,7 12,10 10,10 10,12"/><line x1="10" y1="13.5" x2="10" y2="14.5"/></svg>`,
+    shutdown: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><polygon points="10,3 18,17 2,17"/><line x1="10" y1="8" x2="10" y2="13"/><line x1="10" y1="14.5" x2="10" y2="15.5"/></svg>`,
+  };
+
+  function renderTopNav() {
+    const nav = document.getElementById("te-nav");
+    if (!nav) return;
+    const isStopped = state.modal === "stopped";
+    const items = [
+      { id: "overview", label: "overview", icon: NAV_ICONS.overview, active: state.activeWinIdx === 0 && !state.modal },
+      { id: "workspace", label: "workspace", icon: NAV_ICONS.workspace, active: state.activeWinIdx !== 0 && !state.modal },
+      { id: "split-v", label: "split v", icon: NAV_ICONS.splitV, active: false },
+      { id: "split-h", label: "split h", icon: NAV_ICONS.splitH, active: false },
+      { id: "diode", label: "diode", icon: NAV_ICONS.diode, active: false },
+      { id: "new-win", label: "new win", icon: NAV_ICONS.newWin, active: false },
+      { id: "help", label: "help", icon: NAV_ICONS.help, active: state.modal === "help" },
+      { id: "shutdown", label: "shutdown", icon: NAV_ICONS.shutdown, active: state.modal === "shutdown", danger: true },
+    ];
+    nav.innerHTML = `
+      <div class="te-nav-brand">
+        <span class="te-wordmark">diode — mux</span>
+        <span class="te-wordmark-meta">airlock · 127.0.0.1</span>
+      </div>
+      <nav class="te-nav-items" aria-label="instrument sections">
+        ${items
+          .map(
+            (it) =>
+              `<button class="te-nav-item ${it.active ? "active" : ""} ${it.danger ? "te-nav-danger" : ""}" data-nav="${it.id}" ${
+                isStopped ? "disabled" : ""
+              }>${it.icon}<span class="te-nav-lbl">${it.label}</span></button>`
+          )
+          .join("")}
+      </nav>
+    `;
+
+    nav.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        btn.blur();
+        if (state.modal === "stopped") return;
+        const id = btn.dataset.nav;
+        if (id === "help") {
+          state.modal = state.modal === "help" ? null : "help";
+          renderModal();
+          if (!state.modal) focusActivePane();
+          return;
+        }
+        if (id === "shutdown") {
+          state.modal = state.modal === "shutdown" ? null : "shutdown";
+          renderModal();
+          if (!state.modal) focusActivePane();
+          return;
+        }
+        state.modal = null;
+        if (id === "overview") {
+          state.activeWinIdx = 0;
+          renderAll();
+        } else if (id === "workspace") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderAll();
+          focusActivePane();
+        } else if (id === "split-v") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderModal();
+          keymap.actions.splitFocused("h", "shell");
+          renderTopNav();
+          focusActivePane();
+        } else if (id === "split-h") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderModal();
+          keymap.actions.splitFocused("v", "shell");
+          renderTopNav();
+          focusActivePane();
+        } else if (id === "diode") {
+          if (state.activeWinIdx === 0) state.activeWinIdx = 1;
+          renderModal();
+          keymap.actions.splitDiode();
+          renderTopNav();
+          focusActivePane();
+        } else if (id === "new-win") {
+          keymap.actions.newWindow();
+          focusActivePane();
+        }
+      });
+    });
+  }
+
   function renderWorkspace() {
     const stage = document.getElementById("mux-stage");
     stage.innerHTML = "";
     const w = activeWin();
     if (!w.root) {
       const empty = document.createElement("div");
-      empty.style.padding = "16px";
-      empty.style.color = "var(--fg-dim)";
-      empty.innerHTML = `활성 패인이 없습니다. <button class="kcap on-emerald" id="empty-spawn">[+ 새 로컬 셸 패인 열기]</button>`;
+      empty.style.padding = "22px";
+      empty.style.color = "var(--color-graphite)";
+      empty.innerHTML = `활성 패인이 없습니다. <button class="te-btn" id="empty-spawn">+ 새 로컬 셸 패인 열기</button>`;
       stage.appendChild(empty);
       const btn = document.getElementById("empty-spawn");
       if (btn) {
@@ -596,48 +692,46 @@ import { TmuxKeymap } from "./keymap.js";
     const wrk = (state.telemetry && state.telemetry.worker) || {};
     const d = dio.data || {};
     const q = d.queue || { confirm: 0, outbox: 0, inbox: 0 };
-    const belt = dio.ok ? String(d.seatbelt || "on").toUpperCase() : "SIM";
+    const belt = dio.ok ? String(d.seatbelt || "on").toLowerCase() : "sim";
     const roomTxt =
-      dio.ok && d.room ? d.room.profile.toUpperCase() : state.diodeUi.mode.toUpperCase();
+      dio.ok && d.room ? d.room.profile.toLowerCase() : state.diodeUi.mode.toLowerCase();
 
     const tabsHtml = state.windows
       .map((w) => {
         const isAct = w.idx === state.activeWinIdx;
-        const zMark = w.zoomedId ? "Z" : "";
+        const zMark = w.zoomedId ? " [z]" : "";
         return `<button class="tmux-tab ${isAct ? "active" : ""}" data-win="${w.idx}">${w.idx}:${escHtml(
           w.name
-        )}${isAct ? "*" : ""}${zMark}</button>`;
+        )}${zMark}</button>`;
       })
       .join("");
 
     bar.innerHTML = `
       <div class="tmux-left">
-        <span class="tmux-sess">[diode-mux]</span>
         ${tabsHtml}
-        <button class="tmux-tab" id="btn-new-win" title="새 셸 윈도우 (^B c)">[+]</button>
+        <button class="tmux-tab" id="btn-new-win" title="새 셸 윈도우 (^B c)">+</button>
       </div>
       <div class="tmux-right">
         ${
           state.lastError
-            ? `<span class="tmux-seg" style="color:var(--crimson)">ERR:${escHtml(
-                state.lastError
-              )}</span>`
+            ? `<span class="tmux-seg amber">err:${escHtml(state.lastError)}</span>`
             : ""
         }
         <span class="tmux-seg ${state.prefixArmed ? "prefix-armed" : ""}">${
-          state.prefixArmed ? "^B:PREFIX!" : "^B:tmux"
+          state.prefixArmed ? "^b:prefix" : "^b:tmux"
         }</span>
-        <span class="tmux-seg" style="color:${
-          state.connected ? "var(--emerald)" : "var(--amber)"
-        }">${state.connected ? "WS:LIVE" : "WS:INIT"}</span>
-        <span class="tmux-seg">ROOM:${escHtml(roomTxt)}</span>
-        <span class="tmux-seg">BELT:${escHtml(belt)}</span>
-        <span class="tmux-seg" style="color:${
-          q.confirm > 0 ? "var(--amber)" : "var(--fg-dim)"
-        }">Vth:${String(q.confirm).padStart(2, "0")}</span>
-        <span class="tmux-seg">WRK:${wrk.online ? "ONLINE" : "STANDBY"}</span>
-        <button class="tmux-seg" id="btn-help" style="color:var(--cyan)">[?:help]</button>
-        <button class="tmux-seg" id="btn-quit" style="color:var(--crimson)">[SHUTDOWN]</button>
+        <span class="tmux-seg ${state.connected ? "" : "amber"}">${
+      state.connected ? "ws:live" : "ws:init"
+    }</span>
+        <span class="tmux-seg">room:${escHtml(roomTxt)}</span>
+        <span class="tmux-seg">belt:${escHtml(belt)}</span>
+        <span class="tmux-seg ${q.confirm > 0 ? "amber" : ""}">vth:${String(q.confirm).padStart(
+      2,
+      "0"
+    )}</span>
+        <span class="tmux-seg">wrk:${wrk.online ? "online" : "standby"}</span>
+        <button class="tmux-seg te-action-link" id="btn-help">?:help</button>
+        <button class="tmux-seg te-action-link amber" id="btn-quit">shutdown</button>
       </div>
     `;
 
@@ -661,6 +755,7 @@ import { TmuxKeymap } from "./keymap.js";
   }
 
   function renderModal() {
+    renderTopNav();
     const host = document.getElementById("modal-host");
     if (!state.modal) {
       host.innerHTML = "";
@@ -670,22 +765,21 @@ import { TmuxKeymap } from "./keymap.js";
       host.innerHTML = `
         <div class="term-modal-backdrop" id="modal-bg">
           <div class="term-modal">
-            <div style="color:var(--cyan);font-weight:700;margin-bottom:6px">╔══ diode-mux // tmux KEYBINDINGS &amp; AIRLOCK GUIDE ══╗</div>
-            <pre style="white-space:pre-wrap;color:var(--fg);line-height:1.5">
-Ctrl+B  %       현재 패인을 좌우 분할 (새 로컬 셸 PTY)
-Ctrl+B  "       현재 패인을 상하 분할 (새 로컬 셸 PTY)
-Ctrl+B  d       현재 패인 옆에 DIODE Airlock 회로판 패인 추가
-Ctrl+B  방향키   패인 간 포커스 이동 (또는 Ctrl+B o)
-Ctrl+B  z       현재 패인 전체화면 Zoom 토글
-Ctrl+B  c       새 터미널 윈도우(탭) 생성
-Ctrl+B  0..9    하단 윈도우 탭 즉시 전환 (0 = overview 트리)
-Ctrl+B  x       포커스된 패인 종료 및 닫기
-Ctrl+B  Q       diode-mux 서버 및 모든 자식 PTY 완전 종료
-Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
-
-[DIODE 패인 포커스 시]  L: 실시간 연동  │  1 / 2 / 3: 봉인·Vth·차단 시뮬레이터</pre>
-            <div style="margin-top:8px;text-align:right">
-              <button class="kcap on-cyan" id="modal-close">[ESC / 닫기]</button>
+            <div class="te-modal-title">keybindings &amp; airlock guide</div>
+            <div class="te-key-grid">
+              <div class="te-key-k">ctrl+b %</div><div class="te-key-v">현재 패인을 좌우 분할 (새 로컬 셸 PTY)</div>
+              <div class="te-key-k">ctrl+b "</div><div class="te-key-v">현재 패인을 상하 분할 (새 로컬 셸 PTY)</div>
+              <div class="te-key-k">ctrl+b d</div><div class="te-key-v">현재 패인 옆에 diode airlock 데이터시트 추가</div>
+              <div class="te-key-k">ctrl+b arrows / o</div><div class="te-key-v">패인 간 포커스 이동</div>
+              <div class="te-key-k">ctrl+b z</div><div class="te-key-v">현재 패인 전체화면 zoom 토글</div>
+              <div class="te-key-k">ctrl+b c / 0..9</div><div class="te-key-v">새 윈도우 생성 · 하단 탭 전환 (0 = overview)</div>
+              <div class="te-key-k">ctrl+b x</div><div class="te-key-v">포커스된 패인 종료 및 닫기</div>
+              <div class="te-key-k">ctrl+b q</div><div class="te-key-v">diode-mux 서버 및 모든 자식 PTY 완전 종료</div>
+              <div class="te-key-k">ctrl+b ctrl+b</div><div class="te-key-v">실제 터미널(PTY)로 ctrl+b 문자 전달</div>
+              <div class="te-key-k">[diode] l / 1 / 2 / 3</div><div class="te-key-v">실시간 연동 · 봉인왕복 · Vth 대기 · 차단 시연</div>
+            </div>
+            <div style="display:flex;justify-content:flex-end">
+              <button class="te-btn-solid" id="modal-close">close (esc)</button>
             </div>
           </div>
         </div>
@@ -693,22 +787,37 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
       document.getElementById("modal-close").addEventListener("click", () => {
         state.modal = null;
         renderModal();
+        focusActivePane();
       });
       document.getElementById("modal-bg").addEventListener("click", (e) => {
         if (e.target.id === "modal-bg") {
           state.modal = null;
           renderModal();
+          focusActivePane();
         }
       });
     } else if (state.modal === "shutdown") {
       host.innerHTML = `
         <div class="term-modal-backdrop">
-          <div class="term-modal" style="border-color:var(--crimson)">
-            <div style="color:var(--crimson);font-weight:700;margin-bottom:6px">╔══ CONFIRM SERVER SHUTDOWN (^B Q) ══╗</div>
-            <p style="margin-bottom:10px">실행 중인 모든 PTY 세션(Claude / opencode / Shell)과 diode-mux 백그라운드 서버를 완전히 종료할까요?<br/><span style="color:var(--fg-dim)">(단순히 창만 닫으면 세션이 유지되어 다시 실행 시 tmux attach 처럼 복원됩니다.)</span></p>
-            <div style="display:flex;justify-content:flex-end;gap:8px">
-              <button class="kcap" id="sd-cancel">[N: 취소]</button>
-              <button class="kcap on-crimson" id="sd-yes">[Y: 전체 종료]</button>
+          <div class="te-shutdown-modal" role="dialog" aria-modal="true" aria-label="confirm server shutdown">
+            <div class="te-shutdown-head">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" style="flex:0 0 48px" aria-hidden="true">
+                <polygon points="24,4 46,43 2,43"/>
+                <line x1="20" y1="20" x2="20" y2="33"/>
+                <line x1="23" y1="18" x2="23" y2="33"/>
+                <line x1="26" y1="19" x2="26" y2="33"/>
+                <line x1="29" y1="22" x2="29" y2="34"/>
+                <rect x="19" y="29" width="11" height="8"/>
+              </svg>
+              <div>
+                <div class="te-modal-title">confirm server shutdown (^b q)</div>
+                <p style="margin-top:8px">실행 중인 모든 PTY 세션(Claude / opencode / Shell)과 diode-mux 백그라운드 서버를 완전히 종료할까요?</p>
+                <p style="margin-top:6px">단순히 브라우저 창만 닫으면 세션은 유지되어 재실행 시 복원됩니다.</p>
+              </div>
+            </div>
+            <div class="te-shutdown-actions">
+              <button class="te-btn-text" id="sd-cancel">cancel (n)</button>
+              <button class="te-btn-solid" id="sd-yes">shutdown all (y)</button>
             </div>
           </div>
         </div>
@@ -716,6 +825,7 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
       document.getElementById("sd-cancel").addEventListener("click", () => {
         state.modal = null;
         renderModal();
+        focusActivePane();
       });
       document.getElementById("sd-yes").addEventListener("click", () => {
         wsSend({ type: "shutdown" });
@@ -725,9 +835,9 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
     } else if (state.modal === "stopped") {
       host.innerHTML = `
         <div class="term-modal-backdrop">
-          <div class="term-modal" style="border-color:var(--amber)">
-            <div style="color:var(--amber);font-weight:700">[diode-mux STOPPED]</div>
-            <p style="margin-top:6px">서버와 모든 PTY 자식 프로세스가 정상 종료되었습니다. 이제 이 창을 닫으셔도 됩니다.</p>
+          <div class="term-modal amber-edge">
+            <div class="te-modal-title" style="color:var(--color-amber)">diode-mux stopped</div>
+            <p style="color:var(--color-graphite)">서버와 모든 PTY 자식 프로세스가 정상 종료되었습니다. 이제 이 창을 닫으셔도 됩니다.</p>
           </div>
         </div>
       `;
@@ -735,6 +845,7 @@ Ctrl+B  Ctrl+B  실제 터미널(PTY)로 Ctrl+B 문자 전달
   }
 
   function renderAll() {
+    renderTopNav();
     renderWorkspace();
     renderStatusBar();
     renderModal();
