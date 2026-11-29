@@ -423,15 +423,57 @@ class TestDocs(unittest.TestCase):
         for target in ("docs/PLAN.md", "docs/SPEC.md", "docs/BLUEPRINT.md", "RULES.md"):
             self.assertIn(target, text)
         self.assertEqual(len(re.findall(r"테스트\s*\d+", text)), 1)       # 검사기가 비교하는 수는 사양 줄의 하나뿐
-        # 그림: 가리키는 파일이 있고 · 대체 글이 있고 · 너무 무겁지 않다 (README 가 느려지지 않게 2 MiB 이하)
+        # 그림: 배너 1장은 docs/img/diode-banner.png 고정, 나머지 다크 카본 도식 · 실화면 캡처는 mux/docs/img/ 하위 로컬 파일만
         imgs = re.findall(r'<img\s[^>]*src="([^"]+)"[^>]*alt="([^"]+)"', text)
-        self.assertEqual(len(imgs), 1)
-        src, alt = imgs[0]
-        self.assertTrue(os.path.isfile(os.path.join(ROOT, src)), src)
-        self.assertLess(os.path.getsize(os.path.join(ROOT, src)), 2 * 1024 * 1024)
-        self.assertGreater(len(alt), 10)
-        self.assertNotIn("http", src)                                       # 바깥 주소로 가져오지 않는다 (W-03)
+        self.assertGreaterEqual(len(imgs), 2)
+        self.assertEqual([src for src, _ in imgs].count("docs/img/diode-banner.png"), 1)
+        for src, alt in imgs:
+            self.assertNotIn("http", src)                                   # 바깥 주소로 가져오지 않는다 (W-03)
+            if src != "docs/img/diode-banner.png":
+                self.assertTrue(src.startswith("mux/docs/img/"), src)
+            full = os.path.join(ROOT, *src.split("/"))
+            self.assertTrue(os.path.isfile(full), src)
+            self.assertLess(os.path.getsize(full), 2 * 1024 * 1024)         # README 가 느려지지 않게 2 MiB 이하
+            self.assertGreater(len(alt), 10)
         self.assertRegex(text, r"공식 (그림|이미지)\S*\s*아(니|닙)")          # 제품 그림 고지
+
+    def test_mux_readme_and_dark_svg_assets(self):
+        """mux/README.md 와 mux/docs/img/ 다크 카본 도식 · 캡처 자산이 W-03 · W-10 · W-12 규격을 지킨다."""
+        mux_readme = read("mux/README.md")
+        self.assertEqual(broken_links("mux/README.md"), [])
+        wide = {"\u2713", "\u26a0", "\u2605"}
+        for ch in mux_readme:
+            self.assertFalse(0x1F000 <= ord(ch) <= 0x1FAFF or ch in wide, "mux/README.md: U+%04X" % ord(ch))
+        mux_imgs = re.findall(r'<img\s[^>]*src="([^"]+)"[^>]*alt="([^"]+)"', mux_readme)
+        self.assertGreaterEqual(len(mux_imgs), 6)
+        for src, alt in mux_imgs:
+            self.assertNotIn("http", src)
+            full = os.path.normpath(os.path.join(ROOT, "mux", *src.split("/")))
+            self.assertTrue(os.path.isfile(full), src)
+            self.assertLess(os.path.getsize(full), 2 * 1024 * 1024)
+            self.assertGreater(len(alt), 10)
+
+        mux_img_dir = os.path.join(ROOT, "mux", "docs", "img")
+        expected_assets = {
+            "architecture-flow.svg",
+            "layout-workspace.svg",
+            "ui-workspace-forward.png",
+            "ui-workspace-confirm.png",
+            "ui-workspace-blocked.png",
+            "ui-overview.png",
+            "ui-mobile-375.png",
+        }
+        actual_assets = set(os.listdir(mux_img_dir))
+        self.assertTrue(expected_assets.issubset(actual_assets), sorted(expected_assets - actual_assets))
+
+        for svg_name in sorted(f for f in actual_assets if f.endswith(".svg")):
+            svg_text = read("mux/docs/img/" + svg_name)
+            for url in re.findall(r"https?://[^\s\"'<>]+", svg_text, re.I):
+                self.assertEqual(url, "http://www.w3.org/2000/svg", "%s external url: %s" % (svg_name, url))
+            for hex_color in re.findall(r"#([0-9a-fA-F]{6})\b", svg_text):
+                r, g, b = int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16)
+                self.assertFalse(r > 120 and g < r * 0.45 and b < r * 0.45, "%s red hex #%s" % (svg_name, hex_color))
+            self.assertNotRegex(svg_text, r'\b(?:rx|ry)\s*=\s*"(?!0(?:"|px"))[^"]+"')
 
     def test_w10_exception_names_the_one_banner(self):
         rules = read("RULES.md")
