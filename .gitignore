@@ -21,6 +21,10 @@ __pycache__/
 .venv/
 venv/
 
+# ── mux (Rust · 프런트엔드 빌드 산출물)
+mux/target/
+mux/web/node_modules/
+
 # ── OS · 편집기
 .DS_Store
 Thumbs.db

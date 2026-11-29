@@ -37,8 +37,8 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 
 | 조항 | works의 조항 | 이 저장소 적용 기준 |
 |---|---|---|
-| W-01 | 폴더 = 앱 = 명령 | **변경** — 저장소 하나 = 플러그인 하나 = 마켓플레이스 하나 |
-| W-02 | 의존성 0 | 채택 — 더 엄격하게 적용 (선택 기능용 외부 패키지도 없음) |
+| W-01 | 폴더 = 앱 = 명령 | **변경** — 저장소 하나 = 플러그인 하나 = 마켓플레이스 하나 (`mux/` 별도 실행 파일은 플러그인이 싣지 않음) |
+| W-02 | 의존성 0 | 채택 — 플러그인 실행 코드는 표준 라이브러리만 (예외: `mux/` 별도 실행 파일 · 사용자 결정 2026-11-29) |
 | W-03 | 내 PC에서만 | 채택 |
 | W-04 | 비밀은 어디에도 찍지 않는다 | 채택 — 사내 단어 사전도 비밀로 취급 |
 | W-05 | 사용자 원문은 메모리에만 | 채택 — 원문 · 가명 표는 메모리에만 유지 |
@@ -64,7 +64,8 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 - 필수 파일: `README.md` · `INSTALL.md` · `docs/MANUAL.md` · `docs/INHOUSE.md` · `RULES.md` · `AGENTS.md` · `tests/` · `.gitignore` · `.gitattributes` · `.github/workflows/diode.yml` · `.claude-plugin/plugin.json`. 자체 검증 스크립트가 이를 확인합니다.
 - `.claude-plugin/plugin.json`과 `marketplace.json`(있다면 `.mcp.json` · `hooks/hooks.json`도)은 유효한 JSON이어야 하고 이름이 `diode`여야 합니다. `claude plugin validate`가 경고 없이 통과해야 합니다.
 - 플러그인 최상위 폴더에 `bin/`을 두지 않습니다. `bin/`은 Bash의 PATH에 올라가며, claude.ai와 Cowork는 `bin/`이 있는 플러그인을 설치하지 않기 때문입니다. 최상위 폴더에 `CLAUDE.md`도 두지 않습니다(`claude plugin validate`가 경고를 냅니다). 플러그인 지침은 스킬(`SKILL.md`)에 둡니다.
-- 다른 도구(Terminal-1 등)와는 외부로 열어 둔 읽기 전용 상태 명령(`--status --json`, `format`으로 형식 버전 명시)으로만 주고받습니다. 서로의 코드를 import하지 않으며, 상대가 모르는 `format`이면 차단하는 방향으로 동작합니다(AL-03).
+- 다른 도구(Terminal-1 · `diode-mux` 등)와는 외부로 열어 둔 읽기 전용 상태 명령(`--status --json`, `format`으로 형식 버전 명시)으로만 주고받습니다. 서로의 코드를 import하지 않으며, 상대가 모르는 `format`이면 차단하는 방향으로 동작합니다(AL-03).
+- `mux/` 하위 폴더에는 로컬 브라우저 멀티플렉서(`diode-mux`) 독립 Cargo 프로젝트를 둡니다(사용자 결정 · 2026-11-29). 플러그인(`.claude-plugin/` · `hooks/` · `.mcp.json` · `diode.py` · `diodelib/`)은 `mux/`를 싣지 않습니다.
 
 이유: hook · hub · 커맨드가 한 묶음으로 함께 설치되어야 스킬 문구만 덩그러니 남는 상황을 막을 수 있습니다(AL-09).
 
@@ -73,6 +74,7 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 - 선택 기능이라 하더라도 실행 코드에서 외부 패키지를 import하지 않습니다(함수 내부나 `try` 블록 안도 동일). 검증 스크립트가 이런 import까지 검사합니다.
 - 한국어 고유명사를 찾는 ML 모델 등은 넣지 않고, 대신 사내 LLM의 2차 판정(D7)을 활용합니다.
 - 개발 도구(`tests/` · `tools/`)에서는 외부 패키지를 쓸 수 있습니다(예: 스키마 테스트용 `jsonschema`). 단, 실행 경로에서는 import하지 않습니다.
+- **예외 — `mux/` 하위 폴더**(사용자 결정 · 2026-11-29): 플러그인 실행 코드는 표준 라이브러리만 사용하며, `mux/`(`diode-mux`)는 별도 실행 파일이고 플러그인이 싣지 않습니다. `mux/`는 Rust 크레이트와 빌드 시점 번들 자산(`@xterm/xterm` · `esbuild`)을 사용합니다.
 
 이유: 보안 도구는 외부 부품에 의존하지 않는 편이 유리합니다. 서드파티 패키지에 악성 코드가 섞여 들어오는 공급망 공격 위험을 줄일 수 있습니다.
 
@@ -117,7 +119,7 @@ works의 검사기(`works_check.py`)는 이 저장소를 검사하지 않습니�
 - 문체의 세부 기준(띄어쓰기 · 말끝 · 낱말 · 바꾸지 않는 것)은 [docs/STYLE.md](docs/STYLE.md)를 따릅니다(사용자 결정 · 2026-11-28).
 
 ### W-11 약속은 CI가 지킨다
-- `.github/workflows/diode.yml`이 모든 push와 PR에서 Windows + Ubuntu × 최소(3.8) · 최신(3.13) Python 조합으로 `python -m unittest discover -s tests`와 `tools/diode_check.py --strict`를 실행합니다.
+- `.github/workflows/diode.yml`이 모든 push와 PR에서 Windows + Ubuntu × 최소(3.8) · 최신(3.13) Python 조합으로 `python -m unittest discover -s tests`와 `tools/diode_check.py --strict`를 실행하며, `mux/` job에서 Windows + Ubuntu 조합으로 `cargo test`와 `node web/tests/frontend_check.mjs`를 실행합니다.
 - 테스트는 표준 라이브러리 `unittest`로 작성합니다. 외부 서비스(Claude · 사내 LLM · opencode)는 모의(mock) 서버로 대체합니다. 카나리아 테스트(G1)가 외부로 나가는 바이트에 원자료가 섞이지 않는지 검증합니다.
 - works 검사기가 이 저장소를 보지 않으므로, 자체 검증 스크립트 `tools/diode_check.py`가 다음 항목을 확인합니다: 의존성 0 · `0.0.0.0` 바인딩 · 비밀 흔적 · 필수 파일 · README의 테스트 수 · 사설 IP 주소 · 외부 CDN · 플러그인 파일(선택적으로 사내 단어 목록 검사).
 - README에 적는 숫자와 사양(최소 Python 버전 · 테스트 수)은 CI나 검증 스크립트가 직접 확인할 수 있는 값만 적습니다. 문서의 모든 수치는 직접 실행해 얻은 값만 기록합니다.
