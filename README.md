@@ -58,7 +58,7 @@ PN junction diode는 current를 한쪽으로만 흘립니다. forward bias에서
 1. **masking — 이름을 pseudonym token으로 바꿉니다.** 제품·공정·과제·고객 이름처럼 dictionary에 올린 in-house term은 `PH_K7Q2` 같은 token으로 바뀌어요. 자문 하나(report)는 token을 새로 뽑고, 진짜 이름과 짝지은 pseudonym table은 memory에만 둡니다. 파일 bundle은 달라요. 작업 묶음(project)이 열려 있는 동안은 같은 값이 늘 같은 token이고, pseudonym table은 vault에 암호화해서 둡니다. Claude의 답이 돌아오면 아는 token만 안쪽에서 원래 이름으로 되돌려요. 사람이 사내 용어로 Claude에게 물어볼 때는 `/diode:speak` window가 같은 역할을 합니다.
 2. **normalize — 내용을 정해진 모양으로 바꿉니다.** in-house LLM은 결과를 closed format의 brief로 다시 써요. free text는 일반적인 말로만 적고, 숫자·path·address·source code·log를 적을 field는 처음부터 없습니다. 표가 꼭 필요하면 `diode.py derive`가 값을 bucket (0–4)·rank (0–9)·category token으로 아주 거칠게 줄인 derived sample만 만들어요. (이 기능은 기본으로 꺼져 있습니다.)
 3. **검사합니다.** deterministic checker D1–D6이 format, dictionary term과 그 variant, path·address pattern, 숫자, code block, token을 훑어보고, D7에서 in-house LLM이 한 번 더 판정해요. 하나라도 걸리면 밖으로 내보내지 않습니다.
-4. **사람이 확정해요.** confirm window (D8)에 보낼 byte가 그대로 보이고, 사람이 직접 눌러야만 나갑니다. 밖으로 흘려보낸 내용은 모두 audit log에 기록돼요.
+4. **사람이 승인해요.** confirm window (D8)에 보낼 byte가 그대로 보이고, 사람이 직접 눌러야만 나갑니다. 밖으로 흘려보낸 내용은 모두 audit log에 기록돼요.
 
 파일을 통째로 보낼 때는 뼈대만 남길 수 없으니, normalize 대신 가린 뒤에 남은 것을 검사해요. 이 길을 masked round trip(갔다가 결과를 받아 되돌리는 한 바퀴)이라고 부릅니다. 사람이 project를 열어 두면, opencode가 보낼 파일에서 가릴 곳을 `⟦…⟧`로 표시해요. Diode는 그 자리에 project의 vault에서 pseudonym token을 붙입니다(같은 값은 같은 token). vault는 Windows DPAPI로 암호화해요. 가린 파일은 residual check R1–R6이 남은 dictionary term·path·숫자·token을 훑어보고, D7이 한 번 더 판정합니다. confirm window에서는 파일마다 열어 봐야 보내기가 켜지고, 통과한 bundle은 room의 `outbox`에 놓여요. Claude가 token으로 일한 결과를 `dispatch`로 돌려보내면, Diode가 vault로 진짜 값을 되돌려 opencode의 `restored/`에 둡니다.
 

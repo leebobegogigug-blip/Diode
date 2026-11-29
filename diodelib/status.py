@@ -152,7 +152,7 @@ def _queue(folder, home, is_room):
                     m = re.match(r"^(J-[0-9]{4,6})-[0-9]+-in\.json\Z", fn)
                     if m:
                         taken.add(m.group(1))
-    # [제안] confirm (확정 대기) 는 허브 프로세스만 안다 — 허브가 없는 지금은 0
+    # [제안] confirm (승인 대기) 는 허브 프로세스만 안다 — 허브가 없는 지금은 0
     return {"confirm": 0, "outbox": len(out_jobs - in_jobs), "inbox": len(in_jobs - taken)}
 
 

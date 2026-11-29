@@ -46,7 +46,7 @@ MSG = {
     "room_outside": "DIODE V<Vth: 방 밖 (AL-06)",
     "room_tool": "DIODE V<Vth: 방에서 쓰지 않는 도구 (AL-06)",
     "room_protected": "DIODE V<Vth: 방 설정 · 표지 · outbox 는 고치지 않습니다 (SP-10)",
-    "outbox": "DIODE V<Vth: 확정되지 않은 outbox (AL-13)",
+    "outbox": "DIODE V<Vth: 승인되지 않은 outbox (AL-13)",
     "belt_tool": "DIODE V<Vth: 원자료 폴더 (안전벨트)",
     "inner": "DIODE V<Vth: 안쪽 도구는 허브 (dispatch) 로만 쓴다 (AL-01)",
     "data": "DIODE V<Vth: 사전 · 설정 · 기록이 든 데이터 폴더는 Claude 가 읽거나 고치지 않는다 (AL-12)",
@@ -401,7 +401,7 @@ def _tool_paths(tool, ti, cwd):
 
 
 def _confirmed_hashes(home):
-    """감사 기록 (SP-14) 에서 사람이 확정해 보낸 글의 sha256 — 정본은 audit.confirmed_hashes."""
+    """감사 기록 (SP-14) 에서 사람이 승인해 보낸 글의 sha256 — 정본은 audit.confirmed_hashes."""
     from . import audit
     return audit.confirmed_hashes(home)
 

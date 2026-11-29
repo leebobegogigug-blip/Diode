@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""허브 (diodelib.hub · SP-08) — 가짜 부품 (확정 창 · 일꾼 · 판정 · 건네기 · 감사 기록) 으로. 합성 자료만."""
+"""허브 (diodelib.hub · SP-08) — 가짜 부품 (승인 창 · 일꾼 · 판정 · 건네기 · 감사 기록) 으로. 합성 자료만."""
 
 import hashlib
 import io
@@ -258,16 +258,16 @@ class RealParts(Base):
             for fn in files:
                 with open(os.path.join(root, fn), encoding="utf-8") as f:
                     self.assertNotIn("주간", f.read())
-        # 훅이 읽는 확정 해시와 같다
+        # 훅이 읽는 승인 해시와 같다
         from diodelib import hook
         self.assertEqual(hook._confirmed_hashes(home), audit.confirmed_hashes(home))
 
 
 class ProcessConfirmPart(Base):
-    """진짜 확정 창 프로세스 (diode.py confirm) — 화면이 없는 환경에서는 E-07 로 보내지 않는다."""
+    """진짜 승인 창 프로세스 (diode.py confirm) — 화면이 없는 환경에서는 E-07 로 보내지 않는다."""
 
-    # Windows 는 DISPLAY 가 없어도 진짜 확정 창이 뜬다 (CI 에서 600초 기다린 뒤에야 건너뛰었다) — 창을 띄우기 전에 건너뛴다
-    @unittest.skipIf(os.name == "nt", "Windows 는 화면이 있다고 본다 - 진짜 확정 창이 뜨므로 시험하지 않는다")
+    # Windows 는 DISPLAY 가 없어도 진짜 승인 창이 뜬다 (CI 에서 600초 기다린 뒤에야 건너뛰었다) — 창을 띄우기 전에 건너뛴다
+    @unittest.skipIf(os.name == "nt", "Windows 는 화면이 있다고 본다 - 진짜 승인 창이 뜨므로 시험하지 않는다")
     def test_headless_is_e07_and_temp_removed(self):
         home = os.path.join(self.tmp, "data")
         self.parts.confirm = hub.ProcessConfirm(home)
@@ -383,7 +383,7 @@ class VaultBase(Base):
 
 
 class BundleOut(VaultBase):
-    """propose bundle → 대기열 → take_bundle (다시 검사 · 확정 · outbox/<job>/ · 감사 기록) → inbox."""
+    """propose bundle → 대기열 → take_bundle (다시 검사 · 승인 · outbox/<job>/ · 감사 기록) → inbox."""
 
     def source(self):
         with open(os.path.join(self.work, K_PATH), "w", encoding="utf-8", newline="\n") as f:
@@ -426,7 +426,7 @@ class BundleOut(VaultBase):
         self.assertEqual(self.h.jobs[-1].state, "reported")
         folder = os.path.join(self.room, "outbox", "J-0001")
         self.assertEqual(sorted(os.listdir(folder)), ["F01.py", "F02.md", "MANIFEST.md"])
-        for f in req["files"]:                                  # outbox 의 바이트 = 확정 창이 보인 바이트
+        for f in req["files"]:                                  # outbox 의 바이트 = 승인 창이 보인 바이트
             with open(os.path.join(folder, f["name"]), "rb") as fh:
                 self.assertEqual(fh.read(), f["text"].encode("utf-8"))
         with open(os.path.join(folder, "MANIFEST.md"), "rb") as fh:
@@ -444,7 +444,7 @@ class BundleOut(VaultBase):
         self.assertEqual(self.status()["sent_bytes"], sum(x["bytes"] for x in res["reports"][0]["files"]))
         self.assertClean(res, req["text"])
         self.assertCleanEverywhere()
-        # 훅이 보는 확정 해시와 같다 - 방은 이 파일들만 Read 한다 (AL-13)
+        # 훅이 보는 승인 해시와 같다 - 방은 이 파일들만 Read 한다 (AL-13)
         from diodelib import audit, hook
         self.assertEqual(hook._confirmed_hashes(self.home), audit.confirmed_hashes(self.home))
 
@@ -468,7 +468,7 @@ class BundleOut(VaultBase):
                 f.write(text)
         self.assertEqual(self.h.call("inbox", {})["reports"], [])
         from diodelib import audit
-        audit.record(self.home, "J-0050", "out", "bundle", "room", "sent", text="몰래 쓴 글\n")   # 하나만 확정
+        audit.record(self.home, "J-0050", "out", "bundle", "room", "sent", text="몰래 쓴 글\n")   # 하나만 승인
         self.assertEqual(self.h.call("inbox", {})["reports"], [])
         self.assertEqual(self.h.call("inbox", {"job": "J-0050"}), {"error": "E-06"})
 

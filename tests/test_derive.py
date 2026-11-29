@@ -796,7 +796,7 @@ class EndToEnd(Base):
             sample = json.load(f)["sample"]
         self.assertEqual(rec["table_sha256"], audit.table_sha256(sample))        # 표 글의 해시 · 토큰 수 (값 · 이름 · 토큰은 없다)
         self.assertEqual(rec["tokens"], len(derive.sample_tokens(sample)))
-        self.assertEqual(audit.confirmed_hashes(self.home), set())              # 보낸 것이 아니라서 확정 목록에 끼지 않는다
+        self.assertEqual(audit.confirmed_hashes(self.home), set())              # 보낸 것이 아니라서 승인 목록에 끼지 않는다
         self.assertEqual(audit.job_states(self.home), [])
 
     def test_same_input_gives_same_output_for_numbers(self):

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""확정 창 (diodelib.confirm) - 요청 파일 꼴 · 창의 논리 (2초 · Enter · 닫기 · 시간 초과 · clipboard) · 결정과 종료 코드 ·
+"""승인 창 (diodelib.confirm) - 요청 파일 꼴 · 창의 논리 (2초 · Enter · 닫기 · 시간 초과 · clipboard) · 결정과 종료 코드 ·
 창에 적는 글 · 창을 못 띄움 (E-07) · 건너뛰는 길이 없음 (AL-02) · 실제 tk 창 (DISPLAY 가 있을 때만) ·
 가린 파일 묶음 (kind bundle · SP-20 - 요청 꼴 · 묶음 다이제스트 · 파일마다 한 번 열기 · 창에 적는 수) · 되돌린 첨부 (restored).
 

@@ -55,7 +55,7 @@ from .seal import PseudonymTable, seal_speech
 
 EXIT_CLOSED, EXIT_FAILED, EXIT_UNAVAILABLE = 0, 1, 3       # 2 (사용법 오류) 는 diode.py 가 낸다
 SPEAK_COMMAND = "speak"             # launch_detached 가 diode.py 에 주는 명령 이름
-MAX_INPUT_BYTES = 64 * 1024         # 쓴 글 상한 [제안] - 확정 창 요청의 text 한도와 같다 (SP-09)
+MAX_INPUT_BYTES = 64 * 1024         # 쓴 글 상한 [제안] - 승인 창 요청의 text 한도와 같다 (SP-09)
 MAX_SEALED_BYTES = confirm.MAX_TEXT_BYTES       # 복사하는 토큰 글 상한 [제안] - 사전 단어가 토큰보다 짧으면 입력보다 길어질 수 있다
 MAX_ANSWER_BYTES = 256 * 1024       # 붙여 넣는 Claude 의 답 상한 [제안]
 IDLE_LIMIT_S = 30 * 60              # 손대지 않은 채 이만큼 지나면 가명 표를 지우고 닫는다 [제안]
@@ -72,7 +72,7 @@ DETACHED_PROCESS = 0x00000008       # Windows CreateProcess 의 플래그 - 다�
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 
 PALETTE = confirm.PALETTE           # works DESIGN.md › 02 - 네이비 · 라임 · 무채색뿐 (빨강 없음)
-WindowUnavailable = confirm.WindowUnavailable       # 창을 띄울 수 없다 (E-07) - 확정 창과 같은 예외
+WindowUnavailable = confirm.WindowUnavailable       # 창을 띄울 수 없다 (E-07) - 승인 창과 같은 예외
 WINDOW_TITLE = "Diode - 말 봉인"
 
 # 화면 문구 (한국어 · 이모지 없음 · DESIGN.md › 03 의 기호만). 어느 글에도 사전 단어 · 경로가 들어가지 않는다.
@@ -498,7 +498,7 @@ BOXES = ("input", "sealed", "answer", "restored")
 class TkView(confirm.TkView):
     """tkinter 화면 백엔드 - 그리기만 한다. 누른 것은 session 에 알리고 상태는 session 이 정한다.
 
-    확정 창의 글꼴 · 칩 · 단추 부품 (confirm.TkView) 을 이어받는다. run(session) 이 보통의 길이다.
+    승인 창의 글꼴 · 칩 · 단추 부품 (confirm.TkView) 을 이어받는다. run(session) 이 보통의 길이다.
     시험은 open / pump / close 를 따로 불러 위젯을 눌러 본다 (widgets).
     """
 
@@ -655,7 +655,7 @@ class TkView(confirm.TkView):
     # -- 보이기
 
     def _show(self, text, content):
-        """읽기 전용 글 칸에 글을 그린다 (토큰은 라임 · 보이지 않는 글자는 [U+XXXX] 로 드러냄 - 확정 창과 같다). None 이면 비운다."""
+        """읽기 전용 글 칸에 글을 그린다 (토큰은 라임 · 보이지 않는 글자는 [U+XXXX] 로 드러냄 - 승인 창과 같다). None 이면 비운다."""
         text.configure(state="normal")
         text.delete("1.0", "end")
         if content:

@@ -7,7 +7,7 @@
 2. 미리 본다: 데이터 폴더의 사전 · 설정으로 seal 을 한 번 돌린다 (토큰은 새 표 · 초안에 이미 있는 정확한 꼴 토큰은
    지시에서 받은 것으로 본다 — 표 확인은 허브가 한다). 걸리면 {"queued": false, "hits": [...]} (단어 없음) · 종료 코드 2.
 3. 통과하면 데이터 폴더 queue\\<job>-<시각>.json 에 (0600 · 원자적으로) 두고 {"queued": true, "job": "J-0007"} · 0.
-   허브가 그 job 의 표로 다시 봉인 → D7 → 확정 창 → outbox.
+   허브가 그 job 의 표로 다시 봉인 → D7 → 승인 창 → outbox.
 
 표준 출력은 JSON 한 줄뿐이다. 데이터 폴더는 늘 기본 자리 (허브 · 훅과 같은 자리 · DIODE_HOME 을 받지 않는다).
 
@@ -15,7 +15,7 @@
   - 일꾼 (사내 LLM) 이 쓴 plan · ui 를 받는 문이 아니다 - 칸이 derive 가 만든 초안 그대로여야 하고 (derive.draft_shape_ok) · sample 표 글의
     sha256 이 derive 의 감사 기록과 맞아야 하고 · 표준 입력이 터미널이어야 한다 (벽은 아니다 - L-11).
   - 정책 policy.derived_level 이 1 이고 real_data 가 참일 때만 (derive.effective_level). 아니면 E-30 · 종료 3.
-  - job 은 초안에 없다 - 맞는 derive 기록의 job 을 쓴다. 허브가 확정 창 (표를 보낼 바이트 그대로 보임) 앞에서 다시 본다.
+  - job 은 초안에 없다 - 맞는 derive 기록의 job 을 쓴다. 허브가 승인 창 (표를 보낼 바이트 그대로 보임) 앞에서 다시 본다.
   - 가명 표는 derive 프로세스와 함께 사라졌다 - 이 초안의 토큰은 "일방향 토큰" 이다 (기록에 적힌 토큰 수 안의 정확한 꼴이면 D6 통과 ·
     되돌리기 (U1) 에서는 모르는 토큰).
 오류는 고정 코드뿐이다 (E-04 꼴 · 맞는 derive 기록 없음 · E-30 꺼짐 · 터미널 아님 · E-20). 열 이름 · 값 · 경로 없음.
@@ -147,7 +147,7 @@ def _propose_bundle(home, home_is_default, manifest, workdir):
         return 2, _line({"queued": False, "hits": _manifest_where(res.get("hits", []), res.get("files", []))})
     empty = ["files[%d]" % i for i, f in enumerate(res["files"]) if not f["text"]]
     if empty:
-        return 2, _line({"queued": False, "error": "E-04", "where": empty})     # 빈 파일은 확정 창이 보일 수 없다
+        return 2, _line({"queued": False, "error": "E-04", "where": empty})     # 빈 파일은 승인 창이 보일 수 없다
     job = manifest.get("job")
     draft = {"format": 1, "kind": bundle.BUNDLE_KIND, "project": project, "job": job, "note": res["note"],
              "files": [{"name": f["name"], "type": f["type"], "text": f["text"]} for f in res["files"]],
