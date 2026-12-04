@@ -109,8 +109,37 @@ class Check(Base):
         self.assertEqual(code, 3)
         self.assertEqual(lines[-1], "결과: 확인 필요")
         text = "\n".join(lines)
-        self.assertIn("사전이 비어 있음", text)
+        self.assertIn("사전 0개 (선택)", text)
+        self.assertIn("원자료 폴더 0개 (방 밖 전체 차단)", text)
+        self.assertIn("사내 LLM 판정 (D7) 설정이 없음 — 보내기를 막습니다", text)
+        self.assertNotIn("사전이 비어 있음", text)
+        self.assertNotIn("원자료 폴더 목록이 비어 있음", text)
         self.assertIn("훅 자체 시험 OK", text)
+
+    def test_zero_config_llm_only_check_formats_counts_and_is_ok(self):
+        self.ready_policy(words=[], raw_dirs=[])
+        room.create_room(self.room, [])
+        lines, code = self.lines()
+        self.assertEqual((code, lines[-1]), (0, "결과: OK"))
+        text = "\n".join(lines)
+        self.assertIn("사전 0개 (선택) · 원자료 폴더 0개 (방 밖 전체 차단) · 안쪽 도구 이름 0개 (+ 기본 opencode)", text)
+        self.ready_policy(words=[], raw_dirs=[self.raw])
+        room.create_room(self.room, [self.raw])
+        lines2, code2 = self.lines()
+        self.assertEqual((code2, lines2[-1]), (0, "결과: OK"))
+        self.assertIn("원자료 폴더 1개", "\n".join(lines2))
+
+    def test_hook_selftest_passes_under_zero_config_with_unreachable_llm(self):
+        from unittest import mock
+        env = {"HOME": self.tmp, "USERPROFILE": self.tmp, "LOCALAPPDATA": os.path.join(self.tmp, "AppData", "Local")}
+        with mock.patch.dict(os.environ, env):
+            os.environ.pop("DIODE_HOME", None)
+            data_dir = room.default_data_dir()
+            os.makedirs(data_dir, exist_ok=True)
+            with open(os.path.join(data_dir, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "policy": {"raw_dirs": []},
+                           "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "kit-model"}}, f)
+            self.assertTrue(setup.hook_selftest())
 
     def test_all_ready_is_ok(self):
         self.ready_policy()
@@ -203,8 +232,19 @@ class RunSetup(Base):
         self.assertEqual(launched, [1])
         self.assertEqual(code, 3)
         self.assertFalse(os.path.exists(self.room))
-        self.assertIn("정책 창을 엽니다", "\n".join(lines))
-        self.assertNotIn(WORD, "\n".join(lines))
+        text = "\n".join(lines)
+        self.assertIn("정책 창을 엽니다", text)
+        self.assertIn("06 llm", text)
+        self.assertIn("01 사전 · 02 원자료 폴더", text)
+        self.assertNotIn(WORD, text)
+
+    def test_zero_config_llm_only_setup_creates_room_and_checks_ok(self):
+        self.ready_policy(words=[], raw_dirs=[])
+        lines, code = setup.run_setup(self.home, path=self.room)
+        self.assertEqual((code, lines[-1]), (0, "결과: OK"))
+        text = "\n".join(lines)
+        self.assertIn("원자료 폴더 0개 (방 밖 전체 차단)", text)
+        self.assertIn("사전 0개 (선택)", text)
 
     def test_ready_makes_the_room_without_the_window(self):
         self.ready_policy()
@@ -223,6 +263,7 @@ class RunSetup(Base):
             lines, code = setup.run_setup(self.home, path=self.room)
         text = "\n".join(lines)
         self.assertIn("E-07", text)
+        self.assertIn("06 llm", text)
         self.assertNotIn("정책 창을 엽니다", text)
         launch.assert_not_called()
         self.assertFalse(os.path.exists(self.room))

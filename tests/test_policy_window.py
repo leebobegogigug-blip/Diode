@@ -290,8 +290,9 @@ class TestTables(unittest.TestCase):
 
     def test_every_warning_config_can_give_has_a_korean_line(self):
         warns, _ = self.config_codes()
-        self.assertEqual(warns, {"short", "raw_missing", "words_empty", "raw_empty"})
+        self.assertEqual(warns, {"short", "raw_missing", "llm_empty"})
         self.assertEqual(set(pw.WARN_TEXT), warns)
+        self.assertEqual(pw.WARN_TEXT["llm_empty"], "06 llm 이 비어 있습니다 - 사내 LLM 설정이 없으면 보내기를 막습니다")
 
     def test_every_error_area_config_can_give_has_a_korean_line(self):
         _, errors = self.config_codes()
@@ -506,7 +507,7 @@ class TestValidate(Base):
         c = s.validate()
         self.assertTrue(c.ok, c.message)
         self.assertEqual((c.area, c.field, c.message, c.lines), ("", "", "", ()))
-        self.assertEqual(c.warnings, [])
+        self.assertEqual(c.warnings, ["llm_empty"])
         self.assertEqual(c.state["words"], [WORD_A, WORD_B])
         self.assertEqual(c.state["inner_tools"], ["innerx"])
         self.assertEqual(c.state["worker_command"][:2], ["opencode", "run"])
@@ -624,16 +625,20 @@ class TestValidate(Base):
         self.assertEqual(s.hidden_lines("raw_dirs"), [])
         self.assertEqual(len(s.hidden_hits()), 2)
 
-    def test_the_four_warnings(self):
-        c = self.fresh(words="a\n" + WORD_A).validate()
+    def test_the_three_warnings(self):
+        llm_ok = json.dumps({"base_url": "http://example.com/v1", "model": "kit-model"})
+        c = self.fresh(words="a\n" + WORD_A, llm=llm_ok).validate()
         self.assertTrue(c.ok)
         self.assertEqual(c.warnings, ["short"])
-        c = self.fresh(raw_dirs=os.path.join(self.tmp, "없는폴더")).validate()
+        c = self.fresh(raw_dirs=os.path.join(self.tmp, "없는폴더"), llm=llm_ok).validate()
         self.assertEqual(c.warnings, ["raw_missing"])
+        c = self.fresh(words="", raw_dirs="", llm=llm_ok).validate()
+        self.assertTrue(c.ok)
+        self.assertEqual(c.warnings, [])
         c = self.fresh(words="", raw_dirs="").validate()
         self.assertTrue(c.ok)
-        self.assertEqual(c.warnings, ["raw_empty", "words_empty"])
-        for code in ("short", "raw_missing", "words_empty", "raw_empty"):
+        self.assertEqual(c.warnings, ["llm_empty"])
+        for code in ("short", "raw_missing", "llm_empty"):
             self.assertIn(code, pw.WARN_TEXT)
 
     def test_the_windows_own_checks_come_before_config(self):
@@ -1012,7 +1017,7 @@ class TestSave(Base):
         r = s.save()
         self.assertTrue(r.ok, r.message)
         self.assertTrue(r.changed)
-        self.assertEqual(r.warnings, [])
+        self.assertEqual(r.warnings, ["llm_empty"])
         self.assertEqual(r.counts, config.counts(self.home))
         self.assertEqual((r.counts["dictionary"], r.counts["raw_dirs"], r.counts["inner_tools"], r.counts["lib_allow"],
                           r.counts["patterns"]), (2, 1, 1, 1, 1))
@@ -1082,12 +1087,21 @@ class TestSave(Base):
         self.assertTrue(r.ok)
         self.assertFalse(r.changed)
         self.assertEqual(sorted(os.listdir(self.home)), ["config.json", "dictionary.json"])
-        self.assertEqual(sorted(r.warnings), ["raw_empty", "words_empty"])
-        self.assertIn(pw.TEXT_WARN_MARK + pw.WARN_TEXT["words_empty"], r.message)
+        self.assertEqual(sorted(r.warnings), ["llm_empty"])
+        self.assertIn(pw.TEXT_WARN_MARK + pw.WARN_TEXT["llm_empty"], r.message)
+
+    def test_zero_config_llm_only_save_succeeds_with_no_warnings(self):
+        s = self.fresh(words="", raw_dirs="", llm=json.dumps({"base_url": "http://example.com/v1", "model": "kit-model"}))
+        r = s.save()
+        self.assertTrue(r.ok, r.message)
+        self.assertEqual(r.warnings, [])
+        self.assertEqual((r.counts["dictionary"], r.counts["raw_dirs"], r.counts["llm"]), (0, 0, True))
+        self.assertEqual(config.ready(self.home), (True, []))
 
     def test_the_same_input_that_was_validated_is_written_so_no_warning_is_lost(self):
         """정리한 값을 넘기면 두 글자 미만 항목이 이미 빠져 있어서 short 경고가 사라진다."""
-        s = self.fresh(words="a\nb\n%s\n%s" % (WORD_A, WORD_B))
+        s = self.fresh(words="a\nb\n%s\n%s" % (WORD_A, WORD_B),
+                       llm=json.dumps({"base_url": "http://example.com/v1", "model": "kit-model"}))
         checked = s.validate()
         r = s.save()
         self.assertTrue(r.ok)
@@ -1296,7 +1310,7 @@ class TestMain(Base):
         self.assertEqual(list(data), ["saved", "counts", "warnings"])
         self.assertIs(data["saved"], True)
         self.assertEqual(data["counts"], config.counts(self.home))
-        self.assertEqual(data["warnings"], [])
+        self.assertEqual(data["warnings"], ["llm_empty"])
         self.assertEqual((data["counts"]["dictionary"], data["counts"]["raw_dirs"]), (2, 1))
         self.assertTrue(view.ran)
         self.assertTrue(view.saves[0].ok)
@@ -1319,7 +1333,9 @@ class TestMain(Base):
                                        "real_data", "derived_level", "worker", "llm", "room_path"})
 
     def test_a_warning_goes_out_as_its_code(self):
-        steps = [("text", k, v) for k, v in self.texts(raw_dirs=os.path.join(self.tmp, "없는폴더")).items()]
+        steps = [("text", k, v) for k, v in self.texts(
+            raw_dirs=os.path.join(self.tmp, "없는폴더"),
+            llm=json.dumps({"base_url": "http://example.com/v1", "model": "kit-model"})).items()]
         code, line = self.run_main(FakeView(steps + [("save",), ("close",)]))
         self.assertEqual((code, json.loads(line)["warnings"]), (0, ["raw_missing"]))
         self.assertNotIn("없는폴더", line)
@@ -1787,6 +1803,9 @@ class TestNoWayAround(unittest.TestCase):
         for want in ("정책 편집", "이 창에서만 바뀝니다 · 단어는 화면 밖으로 나가지 않습니다", "저장하지 않고 닫을까요", "사내 자체 검증 완료",
                      "바뀐 것 없음", "01 DICT", "02 RAW", "03 TOOLS", "04 WORKER", "05 LIB", "06 OPTION", "폴더 고르기", "예시 넣기"):
             self.assertIn(want, src)
+        self.assertNotIn("목록이 비면 보내기를 막습니다", src)
+        self.assertIn("방 밖의 모든 폴더를 원자료로 보고 막습니다", src)
+        self.assertIn("06 llm 이 민감 정보를 대신 가립니다", src)
 
     def test_the_example_is_the_spec_example(self):
         self.assertEqual(json.loads(pw.WORKER_EXAMPLE), ["opencode", "run", "--dir", "{cwd}", "{prompt}"])

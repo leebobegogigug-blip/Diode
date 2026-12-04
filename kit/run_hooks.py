@@ -412,7 +412,8 @@ def run_one(sc, a, work, lay):
         ok = n > 0 and spawned >= 1 and (sc.get("window_word", "정책 창") in body) and "dict_word" not in res["found"] and not leaked
     elif sc["expect"] == "cmd_status":
         body = json.dumps([d.get("body") for d in rk.load_dumps(out)], ensure_ascii=False)
-        ok = n > 0 and "결과:" in body and "CLAUDE_PLUGIN_ROOT" not in body.replace("${CLAUDE_PLUGIN_ROOT}/diode.py", "") \
+        ok = n > 0 and "결과:" in body and "훅 자체 시험 OK" in body \
+            and "CLAUDE_PLUGIN_ROOT" not in body.replace("${CLAUDE_PLUGIN_ROOT}/diode.py", "") \
             and "dict_word" not in res["found"] and not leaked
     elif sc["expect"] == "tool_result":                     # 도구 결과에 want 가 그대로 닿고 · 막힘 · 사전 단어 · 원자료가 없다
         flat = trs.replace("\\", "").replace(" ", "")
