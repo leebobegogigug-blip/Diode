@@ -196,7 +196,7 @@ Diode 사내 검증 보고
 - 4-M  mux 첫 실행   : 3패인 y/n · Claude 패인 GT 판정 (GT-2 | GT-3 | GT-4 | GT-5)
 - 4-M2 mux 경계      : M1 y/n · M2 y/n · M3 y/n · M4 y/n · M5 y/n · M6 y/n · M7 y/n · M8 y/n · M9 y/n
 - 5 사내 버전 테스트: run_install OK | 실패 줄 [I..] · run_hooks OK | 실패 줄 [R..] · run_opencode OK | 실패 줄 [R..] | 안 함
-- 5    mux 안 hook   : Claude 패인에서 사전 단어 막힘 y/n
+- 5    mux 안 hook   : Claude 패인에서 가상 사전 단어 또는 06 llm D7 차단 문장 막힘 y/n
 - 6 창 (정책 · 문장 가명화 · 승인) : 맨 위 y/n · 한글 y/n · 글자 크기 y/n (창마다)
 - 6    mux 창        : 한글 y/n · 글자 크기 y/n · 단축키 충돌 없음 y/n
 - 7A 금고            : protected y/n · 수집 대상 y/n/?

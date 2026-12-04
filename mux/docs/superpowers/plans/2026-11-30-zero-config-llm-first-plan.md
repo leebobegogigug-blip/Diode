@@ -55,12 +55,12 @@ flowchart TD
 ### Task 1: Zero-Config Core Policy, Room-Only Default-Deny Hook & Status
 
 **Files:**
-- Modify: [scan.py](../../../diodelib/scan.py) (`Policy.__init__` around L532-545, `policy_from_home` around L969-1005)
-- Modify: [config.py](../../../diodelib/config.py) (`validate_state` around L190-288, `ready` around L362-373)
-- Modify: [hook.py](../../../diodelib/hook.py) (`MSG` around L41-64, `Settings` & `load_settings` around L79-123, `mode_of` around L262-273, `on_prompt` around L353-384)
-- Modify: [status.py](../../../diodelib/status.py) (`build_status` around L181-188)
-- Modify: [run_hooks.py](../../../kit/run_hooks.py) (add scenario `R38` for `raw_dirs=[]` outside-room default-deny + bare `/diode:status` allow)
-- Test: [test_scan.py](../../../tests/test_scan.py), [test_config.py](../../../tests/test_config.py), [test_hook.py](../../../tests/test_hook.py), [test_status.py](../../../tests/test_status.py)
+- Modify: [scan.py](../../../../diodelib/scan.py) (`Policy.__init__` around L532-545, `policy_from_home` around L969-1005)
+- Modify: [config.py](../../../../diodelib/config.py) (`validate_state` around L190-288, `ready` around L362-373)
+- Modify: [hook.py](../../../../diodelib/hook.py) (`MSG` around L41-64, `Settings` & `load_settings` around L79-123, `mode_of` around L262-273, `on_prompt` around L353-384)
+- Modify: [status.py](../../../../diodelib/status.py) (`build_status` around L181-188)
+- Modify: [run_hooks.py](../../../../kit/run_hooks.py) (add scenario `R38` for `raw_dirs=[]` outside-room default-deny + bare `/diode:status` allow)
+- Test: [test_scan.py](../../../../tests/test_scan.py), [test_config.py](../../../../tests/test_config.py), [test_hook.py](../../../../tests/test_hook.py), [test_status.py](../../../../tests/test_status.py)
 
 **Interfaces:**
 - Produces:
@@ -148,10 +148,10 @@ git commit -m "diode: 빈 사전 · 빈 원자료 폴더 허용 및 방 밖 전�
 ### Task 2: In-House LLM Real-Time Prompt Guard (`D7`) & Span Extraction Engine
 
 **Files:**
-- Modify: [judge.py](../../../diodelib/judge.py) (`PROMPTS` around L33-60, add `PROMPT_CHAT`, `PROMPT_MASK`, `parse_spans`, `extract_spans`, `extract_spans_home`)
-- Modify: [hook.py](../../../diodelib/hook.py) (`PROMPT_LLM_TIMEOUT_SEC`, `on_prompt` around L353-388)
-- Modify: [run_hooks.py](../../../kit/run_hooks.py) (add scenario `R39` for room prompt `D7` block & pass with `words=[]`)
-- Test: [test_judge.py](../../../tests/test_judge.py), [test_hook.py](../../../tests/test_hook.py)
+- Modify: [judge.py](../../../../diodelib/judge.py) (`PROMPTS` around L33-60, add `PROMPT_CHAT`, `PROMPT_MASK`, `parse_spans`, `extract_spans`, `extract_spans_home`)
+- Modify: [hook.py](../../../../diodelib/hook.py) (`PROMPT_LLM_TIMEOUT_SEC`, `on_prompt` around L353-388)
+- Modify: [run_hooks.py](../../../../kit/run_hooks.py) (add scenario `R39` for room prompt `D7` block & pass with `words=[]`)
+- Test: [test_judge.py](../../../../tests/test_judge.py), [test_hook.py](../../../../tests/test_hook.py)
 
 **Interfaces:**
 - Consumes: `hook.Settings.llm` and `scan.Policy(words=[])` from Task 1.
@@ -216,10 +216,10 @@ git commit -m "diode: 프롬프트 훅 실시간 D7 판정 및 사내 LLM 민감
 ### Task 3: LLM-Powered `/diode:speak`, Policy Window & Setup Flow
 
 **Files:**
-- Modify: [speak.py](../../../diodelib/speak.py) (`TEXT_UNAVAILABLE`, `TEXT_NOT_READY`, `SpeakSession.__init__`, `_load`, `seal`)
-- Modify: [policy_window.py](../../../diodelib/policy_window.py) (`WARN_TEXT` around L110-115, zone descriptions around L1207-1258)
-- Modify: [setup.py](../../../diodelib/setup.py) (`check` around L107-139, `run_setup` around L191-216)
-- Test: [test_speak.py](../../../tests/test_speak.py), [test_policy_window.py](../../../tests/test_policy_window.py), [test_setup.py](../../../tests/test_setup.py)
+- Modify: [speak.py](../../../../diodelib/speak.py) (`TEXT_UNAVAILABLE`, `TEXT_NOT_READY`, `SpeakSession.__init__`, `_load`, `seal`)
+- Modify: [policy_window.py](../../../../diodelib/policy_window.py) (`WARN_TEXT` around L110-115, zone descriptions around L1207-1258)
+- Modify: [setup.py](../../../../diodelib/setup.py) (`check` around L107-139, `run_setup` around L191-216)
+- Test: [test_speak.py](../../../../tests/test_speak.py), [test_policy_window.py](../../../../tests/test_policy_window.py), [test_setup.py](../../../../tests/test_setup.py)
 
 **Interfaces:**
 - Consumes: `judge.extract_spans`, `judge.judge(..., kind="prompt")`, `judge.load_llm`, `config.ready`, `config.validate_state`.
@@ -277,13 +277,13 @@ git commit -m "diode: 사전 없이 동작하는 LLM 말 봉인 창 및 정책 �
 ### Task 4: Documentation, Invariants Sync & Full Verification Gate
 
 **Files:**
-- Modify: [PLAN.md](../../../docs/PLAN.md) (`AL-03`, `AL-12` around L138-148)
-- Modify: [SPEC.md](../../../docs/SPEC.md) (`SP-05`, `SP-09`, `SP-11`, `SP-15` warning/check contracts)
-- Modify: [MANUAL.md](../../../docs/MANUAL.md) (`/diode:setup`, `/diode:speak`, hook default-deny & `D7` prompt latency/limits)
-- Modify: [INSTALL.md](../../../INSTALL.md) (Step 4 `06 llm` mandatory / `01·02` optional, troubleshooting table synced with `setup.py` & `hook.py` messages)
-- Modify: [CHECKLIST.md](../../../docs/CHECKLIST.md) (update setup verification notes for optional `01·02` + mandatory `06 llm`)
-- Modify: [README.md](../../../README.md) & [mux/README.md](../../README.md) (update `테스트 <N>` count and note Zero-Config LLM-First mode)
-- Modify: [test_skeleton.py](../../../tests/test_skeleton.py) (sync `test_install_has_the_required_sections` phrase list around L530-565 with updated `setup.py` / `hook.py` messages)
+- Modify: [PLAN.md](../../../../docs/PLAN.md) (`AL-03`, `AL-12` around L138-148)
+- Modify: [SPEC.md](../../../../docs/SPEC.md) (`SP-05`, `SP-09`, `SP-11`, `SP-15` warning/check contracts)
+- Modify: [MANUAL.md](../../../../docs/MANUAL.md) (`/diode:setup`, `/diode:speak`, hook default-deny & `D7` prompt latency/limits)
+- Modify: [INSTALL.md](../../../../INSTALL.md) (Step 4 `06 llm` mandatory / `01·02` optional, troubleshooting table synced with `setup.py` & `hook.py` messages)
+- Modify: [CHECKLIST.md](../../../../docs/CHECKLIST.md) (update setup verification notes for optional `01·02` + mandatory `06 llm`)
+- Modify: [README.md](../../../../README.md) & [mux/README.md](../../../README.md) (update `테스트 <N>` count and note Zero-Config LLM-First mode)
+- Modify: [test_skeleton.py](../../../../tests/test_skeleton.py) (sync `test_install_has_the_required_sections` phrase list around L530-565 with updated `setup.py` / `hook.py` messages)
 
 **Interfaces:**
 - Consumes: Final message constants in `diodelib/setup.py`, `diodelib/hook.py`, `diodelib/policy_window.py`, and total `unittest` count.
