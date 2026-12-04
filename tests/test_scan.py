@@ -190,6 +190,32 @@ class FailClosed(unittest.TestCase):
             with self.assertRaises(ValueError):
                 scan.policy_from_home(home, require_rule=False)
 
+    def test_valid_llm_and_policy_from_home_llm_validation(self):
+        self.assertIsNone(scan.valid_llm(None))
+        for incomplete in ({}, {"base_url": "http://127.0.0.1:9/v1"}, {"model": "m"}, {"base_url": "   ", "model": "m"}):
+            self.assertIsNone(scan.valid_llm(incomplete), incomplete)
+        ok_llm = {"base_url": "http://127.0.0.1:9/v1", "model": "m"}
+        self.assertEqual(scan.valid_llm(ok_llm), ok_llm)
+        for bad in ("bad", {"base_url": 123, "model": "m"}, {"base_url": "ftp://x/v1", "model": "m"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m\n"}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                scan.valid_llm(bad)
+        with tempfile.TemporaryDirectory() as home:
+            for incomplete in ({}, {"base_url": "http://127.0.0.1:9/v1"}):
+                with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                    json.dump({"format": 1, "policy": {"raw_dirs": []}, "llm": incomplete}, f)
+                with self.assertRaises(ValueError):
+                    scan.policy_from_home(home)
+                self.assertEqual(scan.policy_from_home(home, require_rule=False).word_keys, [])
+            for bad in ({"base_url": "ftp://x/v1", "model": "m"},
+                        {"base_url": "http://127.0.0.1:9/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                        {"base_url": "http://127.0.0.1:9/v1", "model": "m\n"}):
+                with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                    json.dump({"format": 1, "policy": {"raw_dirs": []}, "llm": bad}, f)
+                with self.assertRaises(ValueError, msg=repr(bad)):
+                    scan.policy_from_home(home, require_rule=False)
+
     def test_bad_user_pattern(self):
         self.assertIsNone(scan.make_policy(words=["KITWORDALPHA"], patterns=["("]))
 

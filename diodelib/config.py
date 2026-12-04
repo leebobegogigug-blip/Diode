@@ -272,8 +272,8 @@ def validate_state(state):
         if not isinstance(llm, dict):
             raise ConfigError("llm")
         try:
-            from . import judge
-            judge._settings(llm)
+            if scan.valid_llm(llm) is None:
+                raise ConfigError("llm")
         except ConfigError:
             raise
         except Exception:
@@ -346,14 +346,18 @@ def apply_state(home, state):
 def counts(home):
     """사람 · Claude 에게 보여도 되는 개수와 켜짐 여부 (단어 · 경로 · 이름 없음). 읽지 못하면 {"error": 코드}."""
     try:
-        st = load_state(home)
+        cfg = read_config(home)
+        st = _state_from(cfg, read_words(home))
+        llm_ok = scan.valid_llm(cfg.get("llm")) is not None
     except ConfigError as e:
         return {"error": e.code}
+    except ValueError:
+        return {"error": "broken"}
     except Exception:
         return {"error": "read"}
     return {"dictionary": len(st["words"]), "raw_dirs": len(st["raw_dirs"]), "inner_tools": len(st["inner_tools"]),
             "lib_allow": len(st["lib_allow"]), "patterns": len(st["patterns"]), "web_search": st["web_search"],
-            "real_data": st["real_data"], "derived_level": st["derived_level"] == 1, "worker": st["worker_command"] is not None, "llm": st["llm"] is not None,
+            "real_data": st["real_data"], "derived_level": st["derived_level"] == 1, "worker": st["worker_command"] is not None, "llm": llm_ok,
             "room_path": st["room_path"] is not None}
 
 

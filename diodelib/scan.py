@@ -965,18 +965,26 @@ def _read_json(path):
 
 
 def valid_llm(llm):
-    """llm 설정이 dict 이고 비지 않은 문자열 base_url · model 이 있으면 dict, 없거나 덜 채웠으면 None. 꼴이 틀리면 ValueError."""
+    """llm 설정이 유효한 judge 설정이면 dict, None 이거나 필수 칸이 비어 있으면 None. 꼴이 틀리면 ValueError."""
     if llm is None:
         return None
     if not isinstance(llm, dict):
-        raise ValueError("설정 꼴")
+        raise ValueError("llm 꼴")
     base = llm.get("base_url")
     model = llm.get("model")
     if (base is not None and not isinstance(base, str)) or (model is not None and not isinstance(model, str)):
-        raise ValueError("설정 꼴")
-    if isinstance(base, str) and base.strip() and isinstance(model, str) and model.strip():
-        return llm
-    return None
+        raise ValueError("llm 꼴")
+    if not (base or "").strip() or not (model or "").strip():
+        return None
+    from . import judge
+    try:
+        if judge._settings(llm) is None:
+            raise ValueError("llm 꼴")
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError("llm 꼴")
+    return llm
 
 
 def policy_from_home(home, tokens=None, require_rule=True):

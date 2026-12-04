@@ -69,6 +69,21 @@ class RoundTrip(Base):
         self.assertEqual((counts["dictionary"], counts["raw_dirs"], counts["llm"]), (0, 0, True))
         self.assertEqual(config.ready(self.home), (True, []))
 
+    def test_incomplete_and_invalid_llm_in_config_json(self):
+        os.makedirs(self.home, exist_ok=True)
+        for incomplete in ({}, {"base_url": "http://127.0.0.1:9/v1"}, {"model": "m"}, {"base_url": "   ", "model": "m"}):
+            with open(config.config_path(self.home), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "llm": incomplete}, f)
+            self.assertFalse(config.counts(self.home)["llm"], incomplete)
+            self.assertEqual(config.ready(self.home), (False, ["llm_empty"]), incomplete)
+        for bad in ("bad", {"base_url": "ftp://x/v1", "model": "m"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m\n"}):
+            with open(config.config_path(self.home), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "llm": bad}, f)
+            self.assertEqual(config.counts(self.home), {"error": "broken"}, bad)
+            self.assertEqual(config.ready(self.home), (False, ["broken"]), bad)
+
     def test_counts_have_no_words_or_paths(self):
         config.apply_state(self.home, self.state())
         dumped = json.dumps(config.counts(self.home), ensure_ascii=False)
@@ -130,11 +145,12 @@ class Validation(Base):
             self.assertNotIn("KITWORD", str(e))
 
     def test_llm_checked_by_judge_settings(self):
-        with self.assertRaises(config.ConfigError):
-            config.validate_state(self.state(llm={"base_url": "http://127.0.0.1:1/v1", "model": "m",
-                                                  "api_key": "{env:SOME_KEY}"}))          # {env:} 는 받지 않는다 (D7)
-        with self.assertRaises(config.ConfigError):
-            config.validate_state(self.state(llm={"base_url": "ftp://x/v1", "model": "m"}))
+        for bad in ({}, {"base_url": "http://127.0.0.1:9/v1"}, {"model": "m"}, {"base_url": "   ", "model": "m"},
+                    {"base_url": "http://127.0.0.1:1/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                    {"base_url": "ftp://x/v1", "model": "m"},
+                    {"base_url": "http://127.0.0.1:1/v1", "model": "m\n"}):
+            with self.assertRaises(config.ConfigError, msg=repr(bad)):
+                config.validate_state(self.state(llm=bad))
         clean, _ = config.validate_state(self.state(llm={"base_url": "http://127.0.0.1:1/v1", "model": "m"}))
         self.assertEqual(clean["llm"]["model"], "m")
 

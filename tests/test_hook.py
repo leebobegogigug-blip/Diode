@@ -158,10 +158,22 @@ class Modes(Base):
         self.assertEqual(hook.mode_of(self.other, s_words_only), ("raw", "outside"))
 
         self.assertEqual(hook.mode_of(self.other, hook.Settings("unset", home=self.home)), ("other", None))
-        write_json(os.path.join(self.home, "config.json"), {"format": 1, "llm": "bad"})
-        s_broken = hook.load_settings(self.home)
-        self.assertEqual(s_broken.state, "broken")
-        self.assertEqual(hook.mode_of(self.other, s_broken), ("other", None))
+        for incomplete in ({}, {"base_url": "http://127.0.0.1:9/v1"}):
+            write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}, "llm": incomplete})
+            dict_file = os.path.join(self.home, "dictionary.json")
+            if os.path.exists(dict_file):
+                os.remove(dict_file)
+            s_inc = hook.load_settings(self.home)
+            self.assertEqual(s_inc.state, "ok")
+            self.assertIsNone(s_inc.llm)
+            self.assertEqual(hook.mode_of(self.other, s_inc), ("other", None))
+        for bad in ("bad", {"base_url": "ftp://x/v1", "model": "m"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m\n"}):
+            write_json(os.path.join(self.home, "config.json"), {"format": 1, "llm": bad})
+            s_broken = hook.load_settings(self.home)
+            self.assertEqual(s_broken.state, "broken", bad)
+            self.assertEqual(hook.mode_of(self.other, s_broken), ("other", None), bad)
 
 
 class Prompt(Base):
