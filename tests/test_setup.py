@@ -394,6 +394,40 @@ class PolicyCommands(Base):
         self.assertEqual((p.returncode, json.loads(p.stdout.decode("utf-8"))), (1, {"saved": False, "error": "E-07"}))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, ".local", "share", "diode", "dictionary.json")))
 
+    def test_run_install_seed_policy_makes_setup_ready_and_creates_room(self):
+        from diodelib import hook
+        kit_dir = os.path.join(ROOT, "kit")
+        old_path = list(sys.path)
+        sys.path.insert(0, kit_dir)
+        try:
+            import run_hooks as rh
+            import run_install as ri
+        finally:
+            sys.path[:] = old_path
+
+        d7_srv = rh.start_d7_server("auto")
+        try:
+            url = "http://127.0.0.1:%d/v1" % d7_srv.server_address[1]
+            ri.seed_policy(self.home, "kitwordalpha", self.raw, self.room, url)
+            self.assertEqual(config.ready(self.home), (True, []))
+            lines, code = setup.run_setup(self.home)
+            self.assertEqual((code, room.room_state(self.room)), (0, "ok"))
+            self.assertIn("방을 만들었습니다", lines[0])
+            s = hook.load_settings(self.home)
+            self.assertEqual(
+                hook.on_prompt({"prompt": "안녕", "permission_mode": "default"}, s, self.room),
+                (0, "", ""),
+            )
+            self.assertEqual(d7_srv.hits, 1)
+            self.assertEqual(
+                hook.on_prompt({"prompt": "이건 kit-word alpha 야", "permission_mode": "default"}, s, self.room)[0],
+                2,
+            )
+            self.assertEqual(d7_srv.hits, 1)
+        finally:
+            d7_srv.shutdown()
+            d7_srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

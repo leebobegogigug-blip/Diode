@@ -15,7 +15,7 @@
 <p align="center"><sub>
 CLAUDE CODE PLUGIN · REPO 하나 = PLUGIN 하나 = MARKETPLACE 하나<br>
 Python 3.8+ · standard library only (선택형 <code>diode-mux</code> 단일 실행 파일 별도)<br>
-테스트 1271 · WINDOWS + UBUNTU CI
+테스트 1272 · WINDOWS + UBUNTU CI
 </sub></p>
 
 ## Diode는 무엇인가요?
