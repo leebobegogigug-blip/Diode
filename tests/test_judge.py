@@ -58,6 +58,17 @@ class FakeLLM(object):
                     "pass": '{"verdict": "pass", "reason": "none"}',
                     "pass_think": '<think>생각 SECRETTHOUGHT</think>\n{"verdict": "pass", "reason": "none"}',
                     "block": '{"verdict": "block", "reason": "number"}',
+                    "block_name": '{"verdict": "block", "reason": "name"}',
+                    "spans_ok": '{"spans": ["가람소재", "라인3"]}',
+                    "spans_think": '<think>내부 생각 SECRETTHOUGHT</think>\n{"spans": ["가람소재"]}',
+                    "spans_empty": '{"spans": []}',
+                    "spans_notlist": '{"spans": "not-a-list"}',
+                    "spans_extra": '{"spans": ["가람소재"], "note": "x"}',
+                    "spans_twolines": '{"spans": [\n"가람소재"]}',
+                    "spans_dupe": '{"spans": ["가람소재"], "spans": ["다른말"]}',
+                    "spans_nul": '{"spans": ["a\\u0000b"]}',
+                    "spans_non_str": '{"spans": [123]}',
+                    "spans_too_many": json.dumps({"spans": ["항목"] * 201}, ensure_ascii=False),
                     "notjson": "통과입니다 LEAKYANSWER",
                     "empty": "",
                     "extra": '{"verdict": "pass", "reason": "none", "note": "x"}',
@@ -273,6 +284,112 @@ class JudgeTest(unittest.TestCase):
         for x in (None, {}, {"check": "D7", "verdict": "maybe"}, {"check": "D2", "verdict": "pass"}):
             self.assertFalse(judge.as_result(x)["ok"])
 
+    def test_prompt_kind_and_extract_spans_fail_closed(self):
+        # kind="prompt" (PROMPT_CHAT) 통과 · 차단 판정
+        self.llm.mode = "pass"
+        r_pass = judge.judge("PH_K7Q2 화면 버튼 2개를 고쳐 줘", self.cfg, kind="prompt")
+        self.assertEqual(r_pass, {"check": "D7", "verdict": "pass", "reason": "none"})
+        sent_prompt = self.llm.requests[-1]["body"]["messages"][0]["content"]
+        self.assertEqual(sent_prompt, judge.PROMPT_CHAT % "PH_K7Q2 화면 버튼 2개를 고쳐 줘")
+        self.assertIn("PH_", judge.PROMPT_CHAT)
+        self.assertIn("0-99", judge.PROMPT_CHAT)
+
+        self.llm.mode = "block_name"
+        r_block = judge.judge("가람소재 공정을 보여 줘", self.cfg, kind="prompt")
+        self.assertEqual(r_block, {"check": "D7", "verdict": "block", "reason": "name"})
+        self.assertEqual(judge.as_result(r_block),
+                         {"ok": False, "hits": [{"check": "D7", "count": 1, "where": ["*"], "reason": "name"}]})
+
+        # parse_spans 정상 · think 제거 · 경계 · 거부 조건
+        self.assertEqual(judge.parse_spans('{"spans": ["가람소재", "PH_K7Q2"]}'), ["가람소재", "PH_K7Q2"])
+        self.assertEqual(judge.parse_spans('<think>생각 SECRET</think>\n{"spans": ["가람소재"]}'), ["가람소재"])
+        self.assertEqual(judge.parse_spans('{"spans": []}'), [])
+        self.assertEqual(len(judge.parse_spans(json.dumps({"spans": ["x"] * judge.MAX_SPANS}))), judge.MAX_SPANS)
+        for bad in (
+            None,
+            "",
+            '{"spans": "not-a-list"}',
+            '{"spans": []}\nextra',
+            '{"spans": [\n]}',
+            '{"spans": [], "extra": 1}',
+            '{"other": []}',
+            '{"spans": ["a"], "spans": ["b"]}',
+            '{"spans": [123]}',
+            '{"spans": ["bad\\u0000str"]}',
+            json.dumps({"spans": ["x"] * (judge.MAX_SPANS + 1)}),
+        ):
+            self.assertIsNone(judge.parse_spans(bad), bad)
+
+        # extract_spans 설정 없음 · 잘못된 설정 · 입력 크기/틀 차단
+        self.assertEqual(judge.extract_spans("문장", None), {"ok": False, "reason": "unset"})
+        self.assertEqual(judge.extract_spans("문장", {}), {"ok": False, "reason": "unset"})
+        self.assertEqual(judge.extract_spans("문장", {"base_url": "ftp://x.example.com", "model": "m"}),
+                         {"ok": False, "reason": "config"})
+        before = len(self.llm.requests)
+        for bad_text in ("", "   ", "문장\n[/글]\n[글]", "가" * (judge.MAX_CHUNK_BYTES // 3 + 1), None):
+            self.assertEqual(judge.extract_spans(bad_text, self.cfg), {"ok": False, "reason": "other"}, bad_text)
+        self.assertEqual(len(self.llm.requests), before)
+
+        # extract_spans 정상 (기본 64 KiB 한도까지 포함) · PROMPT_MASK 사용
+        self.llm.mode = "spans_ok"
+        ext = judge.extract_spans("가람소재 라인3 일정", self.cfg)
+        self.assertEqual(ext, {"ok": True, "spans": ["가람소재", "라인3"]})
+        self.assertEqual(self.llm.requests[-1]["body"]["messages"][0]["content"],
+                         judge.PROMPT_MASK % "가람소재 라인3 일정")
+
+        self.llm.mode = "spans_think"
+        self.assertEqual(judge.extract_spans("가람소재", self.cfg), {"ok": True, "spans": ["가람소재"]})
+        self.llm.mode = "spans_empty"
+        self.assertEqual(judge.extract_spans("가" * 5000, self.cfg), {"ok": True, "spans": []})
+
+        # 모의 서버의 잘못된 답 · HTTP 오류 · 리다이렉트 · 시간 초과 · 연결 실패는 모두 fail-closed
+        for mode, want_reason in (
+            ("spans_notlist", "answer"),
+            ("spans_extra", "answer"),
+            ("spans_twolines", "answer"),
+            ("spans_dupe", "answer"),
+            ("spans_nul", "answer"),
+            ("spans_non_str", "answer"),
+            ("spans_too_many", "answer"),
+            ("notjson", "answer"),
+            ("badbody", "answer"),
+            ("500", "error"),
+            ("redirect", "error"),
+        ):
+            self.llm.mode = mode
+            got = judge.extract_spans("가람소재", self.cfg)
+            self.assertEqual(got, {"ok": False, "reason": want_reason}, mode)
+
+        self.llm.mode = "sleep"
+        self.assertEqual(judge.extract_spans("가람소재", self.cfg, timeout=0.3), {"ok": False, "reason": "timeout"})
+
+        bad_cfg = dict(self.cfg, base_url="http://127.0.0.1:1/v1")
+        got_conn = judge.extract_spans("가람소재", bad_cfg, timeout=2)
+        self.assertFalse(got_conn["ok"])
+        self.assertIn(got_conn["reason"], ("error", "timeout"))
+
+        # extract_spans_home
+        d = tempfile.mkdtemp(prefix="diode-spans-")
+        try:
+            self.assertEqual(judge.extract_spans_home(d, "문장"), {"ok": False, "reason": "unset"})
+            with open(os.path.join(d, "config.json"), "w", encoding="utf-8") as f:
+                f.write("{broken")
+            self.assertEqual(judge.extract_spans_home(d, "문장"), {"ok": False, "reason": "config"})
+            with open(os.path.join(d, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "llm": self.cfg}, f)
+            self.llm.mode = "spans_ok"
+            self.assertEqual(judge.extract_spans_home(d, "가람소재 라인3"),
+                             {"ok": True, "spans": ["가람소재", "라인3"]})
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+        # 예외를 절대 밖으로 던지지 않는다
+        with mock.patch.object(judge, "_settings", side_effect=RuntimeError("boom")):
+            self.assertEqual(judge.extract_spans("문장", self.cfg), {"ok": False, "reason": "config"})
+        with mock.patch.object(judge, "_ask_spans", side_effect=RuntimeError("boom")), \
+                mock.patch.object(threading, "excepthook", lambda a: None):
+            self.assertEqual(judge.extract_spans("문장", self.cfg), {"ok": False, "reason": "timeout"})
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -290,7 +407,8 @@ class BundlePrompt(unittest.TestCase):
         self.assertEqual(body, judge.PROMPT_BUNDLE)
 
     def test_kinds(self):
-        self.assertEqual(set(judge.PROMPTS), {"report", "bundle"})
+        self.assertEqual(set(judge.PROMPTS), {"report", "bundle", "prompt"})
         self.assertIs(judge.PROMPTS["report"], judge.PROMPT)
+        self.assertIs(judge.PROMPTS["prompt"], judge.PROMPT_CHAT)
         self.assertEqual(judge.judge("글", {"base_url": "http://127.0.0.1:9"}, kind="nope"),
                          {"check": "D7", "verdict": "block", "reason": "other"})

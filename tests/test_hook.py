@@ -2,12 +2,14 @@
 """훅 (diodelib.hook · SP-11) 과 방 상태 (diodelib.room · SP-10). 합성 자리 · 합성 단어만."""
 
 import hashlib
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +17,7 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from diodelib import hook, room  # noqa: E402
+from diodelib import hook, judge, room  # noqa: E402
 
 WORD = "KITWORDALPHA"
 ROOM_SETTINGS = {"autoMemoryEnabled": False, "permissions": {"defaultMode": "default", "deny": ["Bash", "WebFetch"]}}
@@ -227,6 +229,119 @@ class Prompt(Base):
         self.assertEqual(hook.run("prompt", b'{"prompt": 3}', home=self.home,
                                   env={"CLAUDE_PROJECT_DIR": self.other})[0], 2)
         self.assertEqual(hook.run("nope", b"{}", home=self.home, env={})[0], 2)
+
+    def test_room_prompt_with_empty_words_and_no_llm_fails_closed(self):
+        write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        code, _, err = self.prompt("평범한 질문", self.room)
+        self.assertEqual(code, 2)
+        self.assertIn("E-20", err)
+        code_cmd, _, err_cmd = self.prompt("/diode:status", self.room)
+        self.assertEqual(code_cmd, 2)
+        self.assertIn("E-20", err_cmd)
+        # 한 글자뿐인 사전도 유효 열쇠가 0개이므로 llm 없으면 막는다
+        write_json(os.path.join(self.home, "dictionary.json"), {"format": 1, "words": ["a"]})
+        code_short, _, err_short = self.prompt("평범한 질문", self.room)
+        self.assertEqual(code_short, 2)
+        self.assertIn("E-20", err_short)
+
+    def test_room_prompt_runs_d7_judge_when_llm_configured(self):
+        reqs = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode("utf-8"))
+                reqs.append(body)
+                content_in = body["messages"][0]["content"]
+                ans = '{"verdict": "block", "reason": "name"}' if "가람소재" in content_in else '{"verdict": "pass", "reason": "none"}'
+                raw = json.dumps({"choices": [{"message": {"role": "assistant", "content": ans}}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        srv.daemon_threads = True
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        url = "http://127.0.0.1:%d/v1" % srv.server_address[1]
+        secret_key = "fake-" + "hook-key"
+        try:
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": []},
+                        "llm": {"base_url": url, "model": "fake-d7", "api_key": secret_key}})
+            os.remove(os.path.join(self.home, "dictionary.json"))
+
+            # 방 · 깨끗한 프롬프트는 D7(kind="prompt") 통과
+            self.assertEqual(self.prompt("화면 버튼 2개를 고쳐 줘", self.room), (0, "", ""))
+            self.assertEqual(len(reqs), 1)
+            self.assertEqual(reqs[-1]["messages"][0]["content"], judge.PROMPT_CHAT % "화면 버튼 2개를 고쳐 줘")
+
+            # 방 · 사내 고유명사 포함 프롬프트는 D7 막힘 (원문 · URL · 키 미노출)
+            code, out, err = self.prompt("가람소재 공정의 수율을 확인해 줘", self.room)
+            self.assertEqual((code, out), (2, ""))
+            self.assertTrue(err.startswith("DIODE V<Vth 막힘 · D7 x1 @*"), err)
+            self.assertIn(hook.MSG["hint"], err)
+            for leaked in ("가람소재", "수율", "127.0.0.1", url, secret_key):
+                self.assertNotIn(leaked, err)
+
+            # 인자 없는 /diode:* 슬래시 명령은 D7 을 부르지 않고 통과 · 인자 붙은 꼴은 D7 검사
+            before = len(reqs)
+            self.assertEqual(self.prompt("/diode:status", self.room), (0, "", ""))
+            self.assertEqual(len(reqs), before)
+            self.assertEqual(self.prompt("/diode:status 가람소재", self.room)[0], 2)
+            self.assertEqual(len(reqs), before + 1)
+
+            # raw_dirs 가 있는 other 안전벨트 모드에서도 llm 이 설정돼 있으면 D7 검사 수행
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": [self.raw]},
+                        "llm": {"base_url": url, "model": "fake-d7"}})
+            self.assertEqual(self.prompt("화면 버튼 2개를 고쳐 줘", self.other), (0, "", ""))
+            code_other, _, err_other = self.prompt("가람소재 공정의 수율", self.other)
+            self.assertEqual(code_other, 2)
+            self.assertIn("D7 x1 @*", err_other)
+            self.assertEqual(self.prompt("/diode:status", self.other), (0, "", ""))
+
+            # judge_fn 인자 전달 · timeout=PROMPT_LLM_TIMEOUT_SEC · D2/D3 우선 · 일관성 없는 pass 차단
+            self.assertEqual(hook.PROMPT_LLM_TIMEOUT_SEC, 10.0)
+            calls = []
+            def fake_judge(text, llm, timeout=None, kind="report"):
+                calls.append((text, timeout, kind))
+                return {"check": "D7", "verdict": "pass", "reason": "none"}
+
+            s = hook.load_settings(self.home)
+            self.assertEqual(hook.on_prompt({"prompt": "D:\\secret\\a.txt", "permission_mode": "default"},
+                                            s, self.room, judge_fn=fake_judge)[0], 2)
+            self.assertEqual(calls, [])
+            self.assertEqual(hook.on_prompt({"prompt": "화면 초안", "permission_mode": "default"},
+                                            s, self.room, judge_fn=fake_judge), (0, "", ""))
+            self.assertEqual(calls, [("화면 초안", hook.PROMPT_LLM_TIMEOUT_SEC, "prompt")])
+            bad_code, _, bad_err = hook.on_prompt(
+                {"prompt": "화면 초안", "permission_mode": "default"},
+                s, self.room, judge_fn=lambda *a, **kw: {"check": "D7", "verdict": "pass", "reason": "name"})
+            self.assertEqual(bad_code, 2)
+            self.assertIn("D7 x1 @*", bad_err)
+
+            # 연결 불가능한 LLM 서버는 fail-closed (code == 2) · 프롬프트/URL 미노출
+            bad_url = "http://127.0.0.1:1/v1"
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": []},
+                        "llm": {"base_url": bad_url, "model": "fake-d7", "timeout_sec": 1}})
+            code_unreach, out_unreach, err_unreach = self.prompt("비밀번호초안", self.room)
+            self.assertEqual((code_unreach, out_unreach), (2, ""))
+            self.assertTrue(err_unreach.startswith("DIODE V<Vth 막힘 · D7 x1 @*"), err_unreach)
+            self.assertNotIn("비밀번호초안", err_unreach)
+            self.assertNotIn("127.0.0.1", err_unreach)
+            self.assertNotIn(bad_url, err_unreach)
+            self.assertEqual(self.prompt("/diode:status", self.room), (0, "", ""))
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 class ToolRoom(Base):

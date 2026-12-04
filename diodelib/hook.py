@@ -24,10 +24,11 @@ import os
 import re
 import sys
 
-from . import scan
+from . import judge, scan
 from .room import PLUGIN_ROOT, default_data_dir, inside, is_protected, norm, overlaps, room_state, sha256_file
 
 PROMPT_CHECKS = ("D2", "D3")
+PROMPT_LLM_TIMEOUT_SEC = 10.0
 FILE_TOOLS = ("Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep", "LS")
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # 방에서 쓸 수 있는 도구 (이 밖은 막는다 — 새 도구가 생겨도 막는 쪽)
@@ -361,7 +362,7 @@ def _mention_problem(prompt, project_dir, cwd, settings):
     return None
 
 
-def on_prompt(data, settings, project_dir):
+def on_prompt(data, settings, project_dir, judge_fn=None):
     mode, st = mode_of(project_dir, settings)
     prompt = data.get("prompt")
     if mode == "raw":
@@ -386,6 +387,8 @@ def on_prompt(data, settings, project_dir):
         if _DIODE_CMD.match(prompt) and mode == "other":        # 인자가 없는 정확한 명령만 (인자는 Claude 에게 붙어 간다)
             return ALLOW
         return _block(MSG["e20"])
+    if mode == "room" and settings.llm is None and not (settings.policy and settings.policy.word_keys):
+        return _block(MSG["e20"])
     res = scan.check_text(prompt, settings.policy, PROMPT_CHECKS)
     if not res.get("ok"):
         return _block(scan.format_line(res) + MSG["hint"])
@@ -397,6 +400,13 @@ def on_prompt(data, settings, project_dir):
         n = guide_hits(project_dir, settings.user_dir, settings.policy)
         if n:
             return _block(MSG["guide"] % n)
+    if settings.llm is not None and not _DIODE_CMD.match(prompt):
+        verdict = (judge_fn or judge.judge)(prompt, settings.llm, timeout=PROMPT_LLM_TIMEOUT_SEC, kind="prompt")
+        d7_res = judge.as_result(verdict)
+        if not d7_res.get("ok"):
+            return _block(scan.format_line(d7_res) + MSG["hint"])
+        if verdict.get("reason", "none") != "none":
+            return _block(scan.format_line(judge.as_result(None)) + MSG["hint"])
     return ALLOW
 
 
