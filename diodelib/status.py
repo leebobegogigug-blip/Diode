@@ -180,7 +180,8 @@ def build_status(home, room_dir=None, home_is_default=True, probe=None):
         profile = "missing"
     if not home_is_default or cfg is None or settings.state == "broken":
         belt = "unknown"                # 훅은 기본 자리만 본다 — 다른 자리의 설정으로 켜짐을 말하지 않는다
-    elif settings.state == "ok" and settings.raw_dirs:
+    elif settings.state == "ok" and (
+            settings.raw_dirs or settings.llm is not None or bool(settings.policy and settings.policy.word_keys)):
         belt = "on"
     else:
         belt = "off"

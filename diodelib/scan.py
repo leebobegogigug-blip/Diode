@@ -521,7 +521,7 @@ def _error_type_ok(name, policy):
 class Policy(object):
     """검사에 쓰는 입력 묶음. 설정 · 사전을 읽는 일은 부르는 쪽이 한다.
 
-    words      사전 단어 (+ 별칭) — 비면 막음 (E-20)
+    words      사전 단어 (+ 별칭) — 비어도 됨 (0개 허용)
     real_data  설정 policy.real_data (참일 때만 data_class=real 을 받는다)
     lib_allow  설정 policy.lib_allow (라이브러리 이름 · import 이름)
     patterns   설정 policy.patterns (D3 에 더할 정규식 글)
@@ -531,8 +531,6 @@ class Policy(object):
 
     def __init__(self, words, real_data=False, lib_allow=(), patterns=(), lib_names=(), tokens=None):
         self._words = _Words(list(words))
-        if not self._words.keys:
-            raise ValueError("사전이 빔")
         self.real_data = real_data is True
         self.lib_allow_lower = frozenset(str(x).lower() for x in lib_allow)
         self.compiled_patterns = tuple(re.compile(p) for p in patterns)
@@ -966,25 +964,52 @@ def _read_json(path):
         return json.load(f)
 
 
-def policy_from_home(home, tokens=None):
+def valid_llm(llm):
+    """llm 설정이 dict 이고 비지 않은 문자열 base_url · model 이 있으면 dict, 없거나 덜 채웠으면 None. 꼴이 틀리면 ValueError."""
+    if llm is None:
+        return None
+    if not isinstance(llm, dict):
+        raise ValueError("설정 꼴")
+    base = llm.get("base_url")
+    model = llm.get("model")
+    if (base is not None and not isinstance(base, str)) or (model is not None and not isinstance(model, str)):
+        raise ValueError("설정 꼴")
+    if isinstance(base, str) and base.strip() and isinstance(model, str) and model.strip():
+        return llm
+    return None
+
+
+def policy_from_home(home, tokens=None, require_rule=True):
     """데이터 폴더 (%LOCALAPPDATA%\\diode · 시험은 DIODE_HOME) 의 사전 · 설정 · 공개 이름 목록으로 Policy.
 
-    읽기만 한다. 사전이 없음 · 비었음 · 모르는 format · 깨진 JSON → 예외 (부르는 쪽이 E-20 으로 막는다).
-    설정 (config.json) 이 없으면 기본값 (SP-15) 을 쓴다.
+    읽기만 한다. 사전 · 설정이 둘 다 없음 · 모르는 format · 깨진 JSON → 예외 (부르는 쪽이 E-20 으로 막는다).
+    사전 파일이 없어도 설정 (config.json) 이 있으면 빈 사전으로 읽고, require_rule 이 참이면 사전 단어 또는 유효한 llm 이 있어야 한다.
     """
     import os
-    d = _read_json(os.path.join(home, "dictionary.json"))
-    if not isinstance(d, dict) or d.get("format") != 1 or not isinstance(d.get("words"), list):
-        raise ValueError("사전 꼴")
-    pol = {}
+    dict_path = os.path.join(home, "dictionary.json")
     cfg_path = os.path.join(home, "config.json")
-    if os.path.exists(cfg_path):
+    dict_exists = os.path.exists(dict_path)
+    cfg_exists = os.path.exists(cfg_path)
+    if not dict_exists and not cfg_exists:
+        raise ValueError("미설정")
+    if dict_exists:
+        d = _read_json(dict_path)
+        if not isinstance(d, dict) or isinstance(d.get("format"), bool) or d.get("format") != 1 or not isinstance(d.get("words"), list):
+            raise ValueError("사전 꼴")
+        words = d["words"]
+    else:
+        words = []
+    pol = {}
+    llm = None
+    if cfg_exists:
         cfg = _read_json(cfg_path)
-        if not isinstance(cfg, dict) or cfg.get("format") != 1:
+        if not isinstance(cfg, dict) or isinstance(cfg.get("format"), bool) or cfg.get("format") != 1:
             raise ValueError("설정 꼴")
-        pol = cfg.get("policy") or {}
-        if not isinstance(pol, dict):
+        raw_pol = cfg.get("policy")
+        if raw_pol is not None and not isinstance(raw_pol, dict):
             raise ValueError("설정 꼴")
+        pol = raw_pol or {}
+        llm = valid_llm(cfg.get("llm"))
     lib_allow = pol.get("lib_allow", [])
     patterns = pol.get("patterns", [])
     if not isinstance(lib_allow, list) or not isinstance(patterns, list):
@@ -996,12 +1021,15 @@ def policy_from_home(home, tokens=None):
             if not fn.endswith(".json"):
                 continue
             ln = _read_json(os.path.join(ln_dir, fn))
-            if not isinstance(ln, dict) or ln.get("format") != 1 or not isinstance(ln.get("names"), list):
+            if not isinstance(ln, dict) or isinstance(ln.get("format"), bool) or ln.get("format") != 1 or not isinstance(ln.get("names"), list):
                 raise ValueError("공개 이름 목록 꼴")
             if str(ln.get("library", "")).lower() in set(str(x).lower() for x in lib_allow):
                 names.update(str(x) for x in ln["names"])
-    return Policy(words=d["words"], real_data=pol.get("real_data") is True, lib_allow=lib_allow,
-                  patterns=patterns, lib_names=names, tokens=tokens)
+    policy = Policy(words=words, real_data=pol.get("real_data") is True, lib_allow=lib_allow,
+                    patterns=patterns, lib_names=names, tokens=tokens)
+    if require_rule and not policy.word_keys and llm is None:
+        raise ValueError("사전 · llm 이 모두 빔")
+    return policy
 
 
 SCAN_CHECKS = ("D2", "D3", "D5")

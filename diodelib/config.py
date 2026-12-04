@@ -191,7 +191,7 @@ def validate_state(state):
     """창에서 온 값 → (정리한 값, 경고 코드 목록). 못 쓰는 값이면 ConfigError(영역 코드).
 
     경고: "short" (사전 항목 중 N(w) 가 두 글자 미만이라 쓰이지 않음) · "raw_missing" (없는 원자료 폴더) ·
-    "words_empty" · "raw_empty" (비면 seal 을 막는다).
+    "llm_empty" (사내 LLM 설정이 비어 있음).
     """
     if not isinstance(state, dict):
         raise ConfigError("state")
@@ -220,8 +220,6 @@ def validate_state(state):
         raise ConfigError("words")
     if short:
         warn.append("short")
-    if not words:
-        warn.append("words_empty")
 
     raw_dirs = _strs(state.get("raw_dirs", []), "raw_dirs")
     for p in raw_dirs:
@@ -229,8 +227,6 @@ def validate_state(state):
             raise ConfigError("raw_dirs")
         if not os.path.isdir(p):
             warn.append("raw_missing")
-    if not raw_dirs:
-        warn.append("raw_empty")
 
     inner = sorted(set(x.lower() for x in _strs(state.get("inner_tools", []), "inner_tools", each=60)))
     lib = _strs(state.get("lib_allow", []), "lib_allow", each=64)
@@ -270,7 +266,9 @@ def validate_state(state):
         raise ConfigError("room_path")
 
     llm = state.get("llm")
-    if llm is not None:
+    if llm is None:
+        warn.append("llm_empty")
+    else:
         if not isinstance(llm, dict):
             raise ConfigError("llm")
         try:
@@ -360,15 +358,13 @@ def counts(home):
 
 
 def ready(home):
-    """seal 을 쓸 수 있나: 사전이 비지 않고 원자료 폴더 목록이 비지 않았나 (AL-12). (참거짓, 모자란 것 코드 목록)."""
+    """보내기 준비가 됐나: 사내 LLM 설정이 있나 (AL-12). (참거짓, 모자란 것 코드 목록)."""
     c = counts(home)
     if "error" in c:
         return False, [c["error"]]
     missing = []
-    if not c["dictionary"]:
-        missing.append("words_empty")
-    if not c["raw_dirs"]:
-        missing.append("raw_empty")
+    if not c["llm"]:
+        missing.append("llm_empty")
     return (not missing), missing
 
 

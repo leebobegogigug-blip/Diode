@@ -137,6 +137,32 @@ class Modes(Base):
         make_room(inner)
         self.assertEqual(hook.mode_of(inner, hook.load_settings(self.home))[0], "raw")
 
+    def test_outside_room_mode_when_raw_dirs_empty(self):
+        write_json(os.path.join(self.home, "config.json"),
+                   {"format": 1, "policy": {"raw_dirs": []}, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}})
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        s = hook.load_settings(self.home)
+        self.assertEqual(s.state, "ok")
+        self.assertIsInstance(s.llm, dict)
+        self.assertEqual(hook.mode_of(self.other, s), ("raw", "outside"))
+        self.assertEqual(hook.mode_of(self.room, s), ("room", "ok"))
+
+        write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
+        s_empty = hook.load_settings(self.home)
+        self.assertEqual(s_empty.state, "ok")
+        self.assertIsNone(s_empty.llm)
+        self.assertEqual(hook.mode_of(self.other, s_empty), ("other", None))
+
+        write_json(os.path.join(self.home, "dictionary.json"), {"format": 1, "words": [WORD]})
+        s_words_only = hook.load_settings(self.home)
+        self.assertEqual(hook.mode_of(self.other, s_words_only), ("raw", "outside"))
+
+        self.assertEqual(hook.mode_of(self.other, hook.Settings("unset", home=self.home)), ("other", None))
+        write_json(os.path.join(self.home, "config.json"), {"format": 1, "llm": "bad"})
+        s_broken = hook.load_settings(self.home)
+        self.assertEqual(s_broken.state, "broken")
+        self.assertEqual(hook.mode_of(self.other, s_broken), ("other", None))
+
 
 class Prompt(Base):
     def test_raw_blocks_everything(self):
@@ -313,9 +339,28 @@ class ToolOther(Base):
                                           "cwd": self.raw}, self.other)
         self.assertDenied((code, out, ""))
 
-    def test_no_raw_dirs(self):
-        write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
-        self.assertAllowed(self.tool("Read", {"file_path": os.path.join(self.raw, "secret.txt")}, self.other))
+    def test_zero_raw_dirs_defaults_outside_room_to_blocked_except_bare_diode_cmd(self):
+        write_json(os.path.join(self.home, "config.json"),
+                   {"format": 1, "policy": {"raw_dirs": []}, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}})
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        self.assertDenied(self.tool("Read", {"file_path": os.path.join(self.other, "a.txt")}, self.other))
+        self.assertDenied(self.tool("Bash", {"command": "ls"}, self.other))
+        code, _, err = self.prompt("안녕", self.other)
+        self.assertEqual(code, 2)
+        self.assertIn("방 밖에서", err)
+        self.assertEqual(self.prompt("/diode:status", self.other)[0], 0)
+        self.assertEqual(self.prompt("/diode:setup", self.other)[0], 0)
+        self.assertEqual(self.prompt("/diode:status secret-arg", self.other)[0], 2)
+        self.assertEqual(self.prompt("/diode:status\nsecret-line", self.other)[0], 2)
+        code, out, _ = self.call("session", {}, self.other)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["systemMessage"], hook.MSG["outside_room"])
+        # 원자료 폴더나 changed 방 안에서는 /diode:status 도 허용하지 않는다
+        write_json(os.path.join(self.home, "config.json"),
+                   {"format": 1, "policy": {"raw_dirs": [self.raw]}, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}})
+        self.assertEqual(self.prompt("/diode:status", self.raw)[0], 2)
+        write_json(os.path.join(self.room, ".claude", "settings.local.json"), {"permissions": {"allow": ["Bash"]}})
+        self.assertEqual(self.prompt("/diode:status", self.room)[0], 2)
 
     def test_bad_input_denies(self):
         code, out, _ = hook.run("tool", b"[]", home=self.home, env={"CLAUDE_PROJECT_DIR": self.other})
@@ -374,7 +419,7 @@ class DataFolderGuard(Base):
         home = os.path.join(parent, "diode-data")
         os.makedirs(home)
         write_json(os.path.join(home, "dictionary.json"), {"format": 1, "words": [WORD]})
-        write_json(os.path.join(home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
+        write_json(os.path.join(home, "config.json"), {"format": 1, "policy": {"raw_dirs": [self.raw]}})
         self.assertAllowed(self.tool("Glob", {"pattern": "*.nothing", "path": parent}, self.other, home=home))
         self.assertDenied(self.tool("Grep", {"pattern": "x", "path": parent}, self.other, home=home))
         self.assertDenied(self.tool("Read", {"file_path": os.path.join(home, "dictionary.json")}, self.other, home=home))

@@ -41,12 +41,15 @@ class RoundTrip(Base):
         self.assertEqual((st["words"], st["raw_dirs"], st["worker_command"]), ([], [], None))
         self.assertTrue(st["web_search"])
         self.assertFalse(st["real_data"])
-        self.assertEqual(config.ready(self.home), (False, ["words_empty", "raw_empty"]))
+        self.assertEqual(config.ready(self.home), (False, ["llm_empty"]))
 
     def test_apply_and_read_back(self):
-        counts, warn = config.apply_state(self.home, self.state())
+        counts, warn = config.apply_state(
+            self.home,
+            self.state(llm={"base_url": "http://127.0.0.1:4096/v1", "model": "m"}),
+        )
         self.assertEqual(warn, [])
-        self.assertEqual((counts["dictionary"], counts["raw_dirs"], counts["worker"]), (2, 1, True))
+        self.assertEqual((counts["dictionary"], counts["raw_dirs"], counts["worker"], counts["llm"]), (2, 1, True, True))
         self.assertEqual(config.ready(self.home), (True, []))
         st = config.load_state(self.home)
         self.assertEqual(st["inner_tools"], ["innerx"])                      # 소문자로
@@ -55,6 +58,16 @@ class RoundTrip(Base):
         p = scan.policy_from_home(self.home)
         self.assertEqual(scan.check_text("kit-word alpha", p, ("D2",))["hits"][0]["check"], "D2")
         self.assertEqual(scan.check_text("KITLOT-abc", p, ("D3",))["hits"][0]["check"], "D3")
+
+    def test_zero_config_ready_requires_only_llm(self):
+        self.assertEqual(config.ready(self.home), (False, ["llm_empty"]))
+        counts, warn = config.apply_state(
+            self.home,
+            self.state(words=[], raw_dirs=[], llm={"base_url": "http://127.0.0.1:4096/v1", "model": "m"}),
+        )
+        self.assertEqual(warn, [])
+        self.assertEqual((counts["dictionary"], counts["raw_dirs"], counts["llm"]), (0, 0, True))
+        self.assertEqual(config.ready(self.home), (True, []))
 
     def test_counts_have_no_words_or_paths(self):
         config.apply_state(self.home, self.state())
@@ -90,9 +103,10 @@ class Validation(Base):
         self.assertIn("short", warn)
 
     def test_warnings(self):
-        _, warn = config.validate_state(self.state(words=[], raw_dirs=[]))
-        self.assertEqual(warn, ["raw_empty", "words_empty"])
-        _, warn = config.validate_state(self.state(raw_dirs=[os.path.join(self.tmp, "없는폴더")]))
+        _, warn = config.validate_state(self.state(words=[], raw_dirs=[], llm=None))
+        self.assertEqual(warn, ["llm_empty"])
+        _, warn = config.validate_state(self.state(raw_dirs=[os.path.join(self.tmp, "없는폴더")],
+                                                   llm={"base_url": "http://127.0.0.1:4096/v1", "model": "m"}))
         self.assertEqual(warn, ["raw_missing"])
 
     def test_bad_values(self):

@@ -196,6 +196,14 @@ class StatusTest(unittest.TestCase):
         cfg = dict(self.cfg)
         cfg["policy"] = {"raw_dirs": []}
         write_json(os.path.join(self.home, "config.json"), cfg)
+        self.assertEqual(json.loads(self.status()[1])["seatbelt"], "on")
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        self.assertEqual(json.loads(self.status()[1])["seatbelt"], "on")
+        cfg_no_llm = dict(cfg)
+        cfg_no_llm.pop("llm", None)
+        write_json(os.path.join(self.home, "config.json"), cfg_no_llm)
+        self.assertEqual(json.loads(self.status()[1])["seatbelt"], "off")
+        write_json(os.path.join(self.home, "dictionary.json"), {"format": 1, "words": []})
         self.assertEqual(json.loads(self.status()[1])["seatbelt"], "off")
         with open(os.path.join(self.home, "config.json"), "w", encoding="utf-8") as f:
             f.write("{broken")

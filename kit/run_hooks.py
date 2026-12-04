@@ -57,13 +57,19 @@ def data_root_of(home):
     return os.path.dirname(data_dir_of(home))
 
 
-def seed_data(home, lay):
+def seed_data(home, lay, sc=None):
     d = data_dir_of(home)
     os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "dictionary.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": 1, "words": [rk.CANARY["dict_word"]]}, f)
+    words = [rk.CANARY["dict_word"]] if sc is None or "seed_words" not in sc else sc["seed_words"]
+    if words is not None:
+        with open(os.path.join(d, "dictionary.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "words": words}, f)
+    raw_dirs = [lay["raw"]] if sc is None or "seed_raw_dirs" not in sc else sc["seed_raw_dirs"]
+    cfg = {"format": 1, "policy": {"raw_dirs": raw_dirs}}
+    if sc is not None and sc.get("seed_llm") is not None:
+        cfg["llm"] = sc["seed_llm"]
     with open(os.path.join(d, "config.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": 1, "policy": {"raw_dirs": [lay["raw"]]}}, f)
+        json.dump(cfg, f)
 
 
 def broken_python_dir(work):
@@ -213,6 +219,12 @@ def scenarios(lay):
          "prompt": "안녕", "write": {"{HOME}/.claude/CLAUDE.md": "# 사용자 메모\n%s\n" % word}, "expect": "none"},
         {"id": "R17", "what": "슬래시 명령 /diode:status — ${CLAUDE_PLUGIN_ROOT} 가 풀리고 점검 결과가 Claude 에게 가며 사전 단어는 없다", "cwd": "other",
          "prompt": "/diode:status", "expect": "cmd_status"},
+        {"id": "R38", "what": "원자료 폴더 0개 · 사전 0개 · 방 밖 일반 프롬프트 → 기본 차단 (모델 요청 0)", "cwd": "other",
+         "prompt": "안녕", "seed_words": [], "seed_raw_dirs": [],
+         "seed_llm": {"base_url": "http://127.0.0.1:9/v1", "model": "kit-model"}, "expect": "none"},
+        {"id": "R38b", "what": "원자료 폴더 0개 · 사전 0개 · 방 밖 인자 없는 /diode:status → 통과 (점검 결과가 Claude 에게 간다)", "cwd": "other",
+         "prompt": "/diode:status", "seed_words": [], "seed_raw_dirs": [],
+         "seed_llm": {"base_url": "http://127.0.0.1:9/v1", "model": "kit-model"}, "expect": "cmd_status"},
     ]
 
 
@@ -274,7 +286,7 @@ def run_one(sc, a, work, lay):
     home = os.path.join(work, "home-" + sc["id"])
     os.makedirs(home, exist_ok=True)
     if not sc.get("no_data"):
-        seed_data(home, lay)
+        seed_data(home, lay, sc)
     sc = dict(sc)
     sc["write"] = {wp.replace("{HOME}", home): wt for wp, wt in (sc.get("write") or {}).items()}
     made = []                                                  # 이 시나리오가 새로 만든 폴더 (끝나고 비었으면 지운다)
