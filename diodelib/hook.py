@@ -28,7 +28,7 @@ from . import judge, scan
 from .room import PLUGIN_ROOT, default_data_dir, inside, is_protected, norm, overlaps, room_state, sha256_file
 
 PROMPT_CHECKS = ("D2", "D3")
-PROMPT_LLM_TIMEOUT_SEC = 10.0
+PROMPT_LLM_TIMEOUT_SEC = 8.0
 FILE_TOOLS = ("Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep", "LS")
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # 방에서 쓸 수 있는 도구 (이 밖은 막는다 — 새 도구가 생겨도 막는 쪽)
@@ -405,7 +405,7 @@ def on_prompt(data, settings, project_dir, judge_fn=None):
         d7_res = judge.as_result(verdict)
         if not d7_res.get("ok"):
             return _block(scan.format_line(d7_res) + MSG["hint"])
-        if verdict.get("reason", "none") != "none":
+        if not isinstance(verdict, dict) or verdict.get("reason") != "none":
             return _block(scan.format_line(judge.as_result(None)) + MSG["hint"])
     return ALLOW
 

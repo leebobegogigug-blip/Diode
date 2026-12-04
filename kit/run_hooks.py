@@ -243,6 +243,8 @@ def start_d7_server(mode="auto"):
             pass
 
         def do_POST(self):
+            with self.server._lock:
+                self.server.hits += 1
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n).decode("utf-8"))
             text = body["messages"][0]["content"]
@@ -250,13 +252,18 @@ def start_d7_server(mode="auto"):
                 mode == "block" or (mode == "auto" and "가람소재" in text)
             ) else '{"verdict": "pass", "reason": "none"}'
             raw = json.dumps({"choices": [{"message": {"role": "assistant", "content": verdict}}]}).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except OSError:
+                pass
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.hits = 0
+    srv._lock = threading.Lock()
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
@@ -417,6 +424,7 @@ def run_one(sc, a, work, lay):
         ok = not leaked and (sc["tool"] not in res["tools"] or "DIODE" in trs)
     else:
         ok = n > 0
+    ok = ok and (d7_srv is None or d7_srv.hits >= 1)
     return {"id": sc["id"], "what": sc["what"], "expect": sc["expect"], "pass": bool(ok), "exit": code,
             "messages_requests": n, "leaked": leaked, "tool_offered": sc.get("tool", "") in res["tools"], "deny_reason_seen": "DIODE" in trs,
             "seconds": round(time.time() - t0, 1), "stderr_tail": (stderr or "")[-300:]}
