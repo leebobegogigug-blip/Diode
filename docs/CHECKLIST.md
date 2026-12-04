@@ -31,8 +31,8 @@ claude plugin list
 python "D:\claude\diode\diode.py" setup --check --report
 ```
 
-- **확인**: `claude plugin list`에 `diode@diode`가 있고 `Status:`가 `enabled` · `Read from:`이 `D:\claude\diode`입니다. 점검의 마지막 줄이 `결과: OK`입니다(출력은 개수 · 참/거짓뿐입니다).
-- **실패하면**: 설치가 끝나지 않은 것입니다. [INSTALL.md](../INSTALL.md) 1–6단계를 먼저 마치고 돌아옵니다. `결과: 확인 필요`가 나오면 출력의 `‼` 줄을 그대로 보여 주고 **[질문]합니다**.
+- **확인**: `claude plugin list`에 `diode@diode`가 있고 `Status:`가 `enabled` · `Read from:`이 `D:\claude\diode`입니다. 점검의 마지막 줄이 `결과: OK`입니다(출력은 개수 · 참/거짓뿐입니다). `06 llm`(사내 LLM 판정)이 설정되고 방이 `ok`면 **`01 사전`과 `02 원자료 폴더`는 선택 입력**이므로 `사전 0개 (선택) · 원자료 폴더 0개 (방 밖 전체 차단)` 상태여도 `결과: OK`입니다.
+- **실패하면**: 설치가 끝나지 않은 것입니다. [INSTALL.md](../INSTALL.md) 1–6단계를 먼저 마치고 돌아옵니다. `결과: 확인 필요`(예: `‼ 사내 LLM 판정 (D7) 설정이 없음 — 보내기를 막습니다`)가 나오면 출력의 `‼` 줄을 그대로 보여 주고 **[질문]합니다**.
 
 ## 2. 전역 확인 — 지금 이 PC에서 Diode를 끌 수 있나
 
@@ -144,7 +144,7 @@ python "D:\claude\diode\kit\run_hooks.py"
 python "D:\claude\diode\kit\run_opencode.py" --opencode "<사내 opencode 명령>"
 ```
 
-- **확인**: 각 줄이 `OK`이고 마지막 줄이 `결과: OK`입니다 — `run_install`은 I1–I6, `run_hooks`는 R01–R37(화면이 없으면 창 시나리오 몇 개는 건너뜁니다), `run_opencode`는 R1–R4(opencode가 `.cmd` 래퍼이면 R5도). 아울러 **[질문]으로** 사람이 mux 안에서 띄운 Claude 패인에 가상 사전 단어를 한 번 입력해 hook이 프롬프트를 막는지(`y/n`) 함께 확인합니다.
+- **확인**: 각 줄이 `OK`이고 마지막 줄이 `결과: OK`입니다 — `run_install`은 I1–I6, `run_hooks`는 R01–R39b(Zero-Config 방 밖 차단 R38 · R38b 및 방 안 실시간 D7 R39 · R39b 포함 · 화면이 없으면 창 시나리오 몇 개는 건너뜁니다), `run_opencode`는 R1–R4(opencode가 `.cmd` 래퍼이면 R5도). 아울러 **[질문]으로** 사람이 mux 안에서 띄운 Claude 패인에 가상 사전 단어 또는 `06 llm` D7 차단 문장을 한 번 입력해 hook이 프롬프트를 막는지(`y/n`) 함께 확인합니다.
 - **실패하면**: 실패한 **줄 번호만** 보고합니다. `I1`은 설치가 막힌 것 · `R17`은 Git Bash에서 `${CLAUDE_PLUGIN_ROOT}`가 치환되지 않은 것 · `R5`는 명령 주입 방어가 뚫린 것입니다(`R5`가 실패하면 opencode를 내부 에이전트로 연결하지 않습니다). `<사내 opencode 명령>`은 사람에게 **[질문]으로** 받고, 보고에는 적지 않습니다.
 
 ## 6. 눈으로 확인 — 사람이 합니다
@@ -153,7 +153,7 @@ python "D:\claude\diode\kit\run_opencode.py" --opencode "<사내 opencode 명령
 
 ## 7. 가린 왕복 (9판) 확인
 
-따라 하는 자세한 순서는 [MANUAL › 작업 묶음](MANUAL.md#파일을-가려서-claude에게-보내기--작업-묶음-9판)에 있습니다. **여기서 사용하는 이름 · 수치 · 호스트는 모두 가상 자료**(예: `노을공정` · `350` · `db01.example.corp`)여야 하고, 사전에도 가상 단어 몇 개만 넣습니다(정책 창에서 사람이). mux를 함께 검증할 때는 내부 에이전트에게 시키는 일은 **mux의 opencode 패인**에서, Claude의 일은 **mux의 Claude 패인(방)에서** 진행합니다.
+따라 하는 자세한 순서는 [MANUAL › 작업 묶음](MANUAL.md#파일을-가려서-claude에게-보내기--작업-묶음-9판)에 있습니다. **여기서 사용하는 이름 · 수치 · 호스트는 모두 가상 자료**(예: `노을공정` · `350` · `db01.example.corp`)여야 합니다. `01 사전`은 선택 입력이지만 7C의 자동 가림(`AUTO`) 동작을 함께 보려면 정책 창에서 가상 단어 몇 개만 넣을 수 있습니다(비워 두고 진행해도 됩니다). mux를 함께 검증할 때는 내부 에이전트에게 시키는 일은 **mux의 opencode 패인**에서, Claude의 일은 **mux의 Claude 패인(방)에서** 진행합니다.
 
 **A. 가명 금고가 암호화되는가** — 사람이 내부 터미널(mux의 opencode 패인 또는 내부 셸)에서 직접 입력합니다(에이전트가 호출하면 `E-30`으로 거절됩니다).
 

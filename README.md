@@ -15,7 +15,7 @@
 <p align="center"><sub>
 CLAUDE CODE PLUGIN · REPO 하나 = PLUGIN 하나 = MARKETPLACE 하나<br>
 Python 3.8+ · standard library only (선택형 <code>diode-mux</code> 단일 실행 파일 별도)<br>
-테스트 1251 · WINDOWS + UBUNTU CI
+테스트 1271 · WINDOWS + UBUNTU CI
 </sub></p>
 
 ## Diode는 무엇인가요?
@@ -24,7 +24,7 @@ Diode는 Claude Code에 설치하는 plugin이에요. skill 하나와 hook(도�
 
 회사의 raw data는 Claude에게 넘어가면 안 되죠. 그렇다고 기획과 화면 설계까지 in-house LLM에만 맡기면 Claude의 장점을 살리기 어렵습니다. 그래서 Diode는 일을 둘로 나눴어요. Claude는 앞에서 기획하고 instruction을 내리고, raw data를 다루는 일은 in-house LLM(opencode)이 맡습니다. Diode는 그 둘 사이에 놓여 무엇이 어느 쪽으로 흐를 수 있는지를 통제해요.
 
-한 번 설치해 두면 매번 따로 부를 필요가 없어요. plugin은 user scope로 설치되어 이 PC의 모든 Claude Code session에서 기본으로 켜지고, hook이 session 시작·모든 prompt·모든 tool call을 먼저 거칩니다. slash command(`/diode:setup` · `/diode:status` · `/diode:speak` 등)는 설정이나 확인처럼 사람이 직접 할 일이 있을 때만 쓰면 돼요. 다만 처음 설정(`/diode:setup`)을 마치기 전이나 plugin을 꺼두면 보호가 작동하지 않으니 주의해 주세요 — 자세한 내용은 [Manual](docs/MANUAL.md#매번-부르지-않아도-됩니다--설치하면-늘-거칩니다)에서 확인할 수 있어요.
+한 번 설치해 두면 매번 따로 부를 필요가 없어요. plugin은 user scope로 설치되어 이 PC의 모든 Claude Code session에서 기본으로 켜지고, hook이 session 시작·모든 prompt·모든 tool call을 먼저 거칩니다. slash command(`/diode:setup` · `/diode:status` · `/diode:speak` 등)는 설정이나 확인처럼 사람이 직접 할 일이 있을 때만 쓰면 돼요. **Zero-Config LLM-First** 구조에서는 `06 llm`(사내 LLM) 한 칸만 필수이며 `01 사전`과 `02 원자료 폴더`는 선택 입력이에요 — 두 칸을 비워 두면 방(`room`) 밖의 모든 폴더는 기본 차단(인자 없는 `/diode:*` 명령만 통과)되고, 방 안 prompt와 `/diode:speak`는 사내 LLM(`D7` · `extract_spans`)이 실시간으로 검사·가명화합니다(원한다면 사전·원자료 폴더를 함께 채워 병행할 수도 있어요). 다만 처음 설정(`/diode:setup`)을 마치기 전이나 plugin을 꺼두면 보호가 작동하지 않으니 주의해 주세요 — 자세한 내용은 [Manual](docs/MANUAL.md#매번-부르지-않아도-됩니다--설치하면-늘-거칩니다)에서 확인할 수 있어요.
 
 여기에 더해 선택형 동반 도구인 `diode-mux`(`mux/`)를 함께 사용하면, 바깥의 Claude CLI 패인 · 중앙의 Diode 에어록 데이터시트 · 안쪽의 in-house LLM(opencode) 패인을 **단일 실행 파일(`diode-mux.exe`) 한 창에서** 나란히 보며 다룰 수 있어요. `diode-mux`는 별도 실행 파일로 동작하며, 최종 사람 승인은 여전히 Diode의 `tkinter` 승인 창에서만 진행합니다.
 
@@ -52,7 +52,7 @@ PN junction diode는 current를 한쪽으로만 흘립니다. forward bias에서
 
 실제 PN junction diode도 reverse로 아주 조금은 새어나가죠. Diode는 그 leakage를 일부러 설계해 두었어요. **Make it leak — but only by design.** reverse로 나갈 수 있는 것은 sealed report와 가린 파일 bundle뿐이고, raw data를 그대로 내보내는 길은 없습니다. 무언가를 밖으로 흘리려면 이름은 가리고(masking) 내용은 정규화해서(normalize) 일의 뼈대만 남겨야 해요.
 
-1. **masking — 이름을 pseudonym token으로 바꿉니다.** 제품·공정·과제·고객 이름처럼 dictionary에 올린 in-house term은 `PH_K7Q2` 같은 token으로 바뀌어요. 자문 하나(report)는 token을 새로 뽑고, 진짜 이름과 짝지은 pseudonym table은 memory에만 둡니다. 파일 bundle은 달라요. 작업 묶음(project)이 열려 있는 동안은 같은 값이 늘 같은 token이고, pseudonym table은 vault에 암호화해서 둡니다. Claude의 답이 돌아오면 아는 token만 안쪽에서 원래 이름으로 되돌려요. 사람이 사내 용어로 Claude에게 물어볼 때는 `/diode:speak` window가 같은 역할을 합니다.
+1. **masking — 이름을 pseudonym token으로 바꿉니다.** 제품·공정·과제·고객 이름처럼 dictionary에 올린 in-house term이나 `06 llm`이 찾아낸 민감 구절은 `PH_K7Q2` 같은 token으로 바뀌어요. 자문 하나(report)는 token을 새로 뽑고, 진짜 이름과 짝지은 pseudonym table은 memory에만 둡니다. 파일 bundle은 달라요. 작업 묶음(project)이 열려 있는 동안은 같은 값이 늘 같은 token이고, pseudonym table은 vault에 암호화해서 둡니다. Claude의 답이 돌아오면 아는 token만 안쪽에서 원래 이름으로 되돌려요. 사람이 사내 용어로 Claude에게 물어볼 때는 `/diode:speak` window가 같은 역할을 합니다(`01 사전`이 비어 있어도 `06 llm`의 `extract_spans`와 `D7` 검사가 동작해요).
 2. **normalize — 내용을 정해진 모양으로 바꿉니다.** in-house LLM은 결과를 closed format의 brief로 다시 써요. free text는 일반적인 말로만 적고, 숫자·path·address·source code·log를 적을 field는 처음부터 없습니다. 표가 꼭 필요하면 `diode.py derive`가 값을 bucket (0–4)·rank (0–9)·category token으로 아주 거칠게 줄인 derived sample만 만들어요. (이 기능은 기본으로 꺼져 있습니다.)
 3. **검사합니다.** deterministic checker D1–D6이 format, dictionary term과 그 variant, path·address pattern, 숫자, code block, token을 훑어보고, D7에서 in-house LLM이 한 번 더 판정해요. 하나라도 걸리면 밖으로 내보내지 않습니다.
 4. **사람이 승인해요.** confirm window (D8)에 보낼 byte가 그대로 보이고, 사람이 직접 눌러야만 나갑니다. 밖으로 흘려보낸 내용은 모두 audit log에 기록돼요.
