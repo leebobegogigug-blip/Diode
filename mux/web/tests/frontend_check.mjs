@@ -645,14 +645,45 @@ async function test_diode_sprite_svg_and_state_mapping() {
   }
 
   assert.equal(resolveDiodState({ blocked: true }, "blocked"), "blocked");
+  assert.equal(resolveDiodState(null, "blocked"), "blocked");
+  assert.equal(resolveDiodState({ stateTone: "block" }, "live"), "blocked");
   assert.equal(resolveDiodState({ blocked: true, confirm: 2, outbox: 1 }, "confirm"), "blocked");
   assert.equal(resolveDiodState({ blocked: false, confirm: 2 }, "confirm"), "hold");
   assert.equal(resolveDiodState({ blocked: false, confirm: 0, stateTone: "amber" }, "live"), "hold");
   assert.equal(resolveDiodState({ blocked: false, confirm: 0, outbox: 1 }, "forward"), "forward");
   assert.equal(resolveDiodState({ blocked: false, confirm: 0, outbox: 0, inbox: 1 }, "live"), "forward");
   assert.equal(
-    resolveDiodState({ blocked: false, confirm: 0, outbox: 0, inbox: 0, workerJob: "DIODE J-0007 · busy" }, "live"),
+    resolveDiodState({ blocked: false, confirm: 0, outbox: 0, inbox: 0, workingCount: 1 }, "live"),
     "forward"
+  );
+  assert.equal(
+    resolveDiodState(
+      {
+        blocked: false,
+        confirm: 0,
+        outbox: 0,
+        inbox: 0,
+        workingCount: 0,
+        sessions: [{ status: "busy", diode_job: "DIODE J-0007" }],
+      },
+      "live"
+    ),
+    "forward"
+  );
+  assert.equal(
+    resolveDiodState(
+      {
+        blocked: false,
+        confirm: 0,
+        outbox: 0,
+        inbox: 0,
+        workingCount: 0,
+        workerJob: "busy-worker online",
+        sessions: [{ status: "busy", diode_job: null }],
+      },
+      "live"
+    ),
+    "armed"
   );
   assert.equal(resolveDiodState({ blocked: false, confirm: 0, outbox: 0, inbox: 0 }, "live"), "armed");
   assert.equal(resolveDiodState(null, "live"), "armed");
@@ -668,6 +699,7 @@ async function test_diode_sprite_svg_and_state_mapping() {
   assert.equal(renderDiodSvg(null, null), renderDiodSvg("armed", 0));
   assert.equal(renderDiodSvg(undefined, NaN), renderDiodSvg("armed", 0));
   assert.equal(renderDiodSvg("hold", true), renderDiodSvg("hold", 0));
+  assert.equal(renderDiodSvg("armed", Symbol("t")), renderDiodSvg("armed", 0));
 
   for (const st of ["armed", "forward", "hold", "blocked"]) {
     const s0 = renderDiodSvg(st, 0);
@@ -679,7 +711,7 @@ async function test_diode_sprite_svg_and_state_mapping() {
     }
   }
 
-  const renderPane = (mode, tick, initialScroll = 0) => {
+  const renderPane = (mode, tick, initialScroll = 0, telemetry = null) => {
     let html = "";
     const container = {
       firstElementChild: initialScroll ? { scrollTop: initialScroll } : null,
@@ -696,7 +728,7 @@ async function test_diode_sprite_svg_and_state_mapping() {
     };
     renderDiodePane(
       container,
-      { mode, step: 2, tick, telemetry: null },
+      { mode, step: 2, tick, telemetry },
       { onSetMode() {}, onSetStep() {} }
     );
     return { html, scrollTop: container.firstElementChild.scrollTop };
@@ -728,6 +760,124 @@ async function test_diode_sprite_svg_and_state_mapping() {
     );
     assert.notEqual(r0.html, r1.html, `mode=${mode} must update SVG between tick 0 and tick 1`);
   }
+
+  for (const [label, telemetry, expectedState, expectedCap, expectAmber] of [
+    [
+      "live clean standby/idle",
+      {
+        diode: {
+          ok: true,
+          rtt_ms: 4,
+          data: {
+            room: { is_room: true, profile: "ok" },
+            seatbelt: "on",
+            queue: { confirm: 0, outbox: 0, inbox: 0 },
+            jobs: [],
+          },
+        },
+        worker: { online: true, name: "opencode", sessions: [] },
+        events: [],
+      },
+      "armed",
+      "DIOD · ARMED",
+      false,
+    ],
+    [
+      "live active delegated working job",
+      {
+        diode: {
+          ok: true,
+          rtt_ms: 5,
+          data: {
+            room: { is_room: true, profile: "ok" },
+            seatbelt: "on",
+            queue: { confirm: 0, outbox: 0, inbox: 0 },
+            jobs: [{ job: "J-0007", state: "working" }],
+          },
+        },
+        worker: { online: true, name: "opencode", sessions: [] },
+        events: [],
+      },
+      "forward",
+      "DIOD · FWD V&gt;Vth",
+      false,
+    ],
+    [
+      "live !dio.ok with busy-worker name stays armed",
+      {
+        diode: { ok: false, code: "E-01" },
+        worker: { online: true, name: "busy-worker", sessions: [] },
+        events: [],
+      },
+      "armed",
+      "DIOD · ARMED",
+      false,
+    ],
+    [
+      "live confirm=2 hold",
+      {
+        diode: {
+          ok: true,
+          rtt_ms: 5,
+          data: {
+            room: { is_room: true, profile: "ok" },
+            seatbelt: "on",
+            queue: { confirm: 2, outbox: 0, inbox: 0 },
+            jobs: [],
+          },
+        },
+        worker: { online: true, name: "opencode", sessions: [] },
+        events: [],
+      },
+      "hold",
+      "DIOD · V&lt;Vth HOLD",
+      true,
+    ],
+    [
+      "live room profile changed -> blocked",
+      {
+        diode: {
+          ok: true,
+          rtt_ms: 6,
+          data: {
+            room: { is_room: true, profile: "changed" },
+            seatbelt: "on",
+            queue: { confirm: 0, outbox: 0, inbox: 0 },
+            jobs: [],
+          },
+        },
+        worker: { online: false, name: "opencode", sessions: [] },
+        events: [],
+      },
+      "blocked",
+      "DIOD · R-BLOCK",
+      true,
+    ],
+  ]) {
+    const res = renderPane("live", 0, 0, telemetry);
+    assert.equal(
+      res.html.includes(`data-diod-state="${expectedState}"`),
+      true,
+      `${label} must render data-diod-state="${expectedState}"`
+    );
+    assert.equal(
+      res.html.includes(expectedCap),
+      true,
+      `${label} must render caption ${expectedCap}`
+    );
+    assert.equal(
+      res.html.includes("diod-stage amber"),
+      expectAmber,
+      `${label} amber stage class mismatch`
+    );
+  }
+
+  const customCss = fs.readFileSync(path.join(WEB_ROOT, "styles", "terminal.css"), "utf8");
+  assert.equal(
+    /\.diod-svg\s*\{[^}]*height:\s*auto\s*;[^}]*aspect-ratio:\s*20\s*\/\s*14/i.test(customCss),
+    true,
+    ".diod-svg must use height: auto and aspect-ratio: 20 / 14"
+  );
 
   // Verify scrollTop preservation across repeated tick renders with .diod-stage mounted
   const scrollContainer = {

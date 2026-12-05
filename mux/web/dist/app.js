@@ -501,7 +501,7 @@ const DIOD_FRAMES = {
   ]
 };
 function resolveDiodState(vm, mode) {
-  if (vm && vm.blocked) {
+  if (mode === "blocked" || (vm && (vm.blocked || vm.stateTone === "block"))) {
     return "blocked";
   }
   if (mode === "confirm" || (vm && (vm.confirm > 0 || vm.stateTone === "amber"))) {
@@ -509,7 +509,12 @@ function resolveDiodState(vm, mode) {
   }
   if (
     mode === "forward" ||
-    (vm && (vm.outbox > 0 || vm.inbox > 0 || String(vm.workerJob || "").includes("busy")))
+    (vm &&
+      (vm.outbox > 0 ||
+        vm.inbox > 0 ||
+        vm.workingCount > 0 ||
+        (Array.isArray(vm.sessions) &&
+          vm.sessions.some((s) => s && s.status === "busy" && s.diode_job))))
   ) {
     return "forward";
   }
@@ -520,7 +525,8 @@ function renderDiodSvg(state, tick = 0) {
     typeof state === "string" && Object.prototype.hasOwnProperty.call(DIOD_FRAMES, state)
       ? state
       : "armed";
-  const numericTick = typeof tick === "boolean" ? 0 : Number(tick);
+  const numericTick =
+    typeof tick === "boolean" || typeof tick === "symbol" ? 0 : Number(tick);
   const frameIdx = (Number.isFinite(numericTick) ? Math.abs(Math.trunc(numericTick)) : 0) % 2;
   const rows = DIOD_FRAMES[safeState][frameIdx];
   const rects = [];
@@ -732,6 +738,7 @@ function buildViewModel(mode, step, telemetry) {
       confirm: 0,
       outbox: 0,
       inbox: 0,
+      workingCount: 0,
       month: "--",
       effort: "AUTO",
       claudeOut: "실시간 연결 대기",
@@ -773,6 +780,7 @@ function buildViewModel(mode, step, telemetry) {
     confirm: q.confirm,
     outbox: q.outbox,
     inbox: q.inbox,
+    workingCount: working.length,
     month,
     effort,
     claudeOut: working.length ? `dispatch(${working[0].job})` : "PH_xxxx 지시대기",
