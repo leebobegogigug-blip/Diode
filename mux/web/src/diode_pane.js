@@ -1,3 +1,5 @@
+import { resolveDiodState, renderDiodSvg } from "./diode_sprite.js";
+
 const GATES_DEF = [
   ["D1", "ROOM격리"],
   ["D2", "폐쇄형식"],
@@ -10,6 +12,13 @@ const GATES_DEF = [
 ];
 
 const WARN_TRIANGLE_SVG = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><polygon points="10,2 19,18 1,18"/><line x1="10" y1="8" x2="10" y2="13"/><line x1="10" y1="15" x2="10" y2="16"/></svg>`;
+
+const DIOD_LABELS = {
+  armed: "ARMED",
+  forward: "FWD V>Vth",
+  hold: "V<Vth HOLD",
+  blocked: "R-BLOCK",
+};
 
 export const SIM_SCENARIOS = {
   forward: {
@@ -245,6 +254,8 @@ export function renderDiodePane(container, state, callbacks) {
   const { mode, step, tick, telemetry } = state;
   const vm = buildViewModel(mode, step, telemetry);
   const isWarning = vm.stateTone === "amber" || vm.stateTone === "block";
+  const diodState = resolveDiodState(vm, mode);
+  const diodLabel = DIOD_LABELS[diodState] || "ARMED";
   const fwdActive = !vm.blocked && vm.confirm === 0;
   const inRail = pulseRail(tick, 1, true, vm.blocked);
   const outRail = pulseRail(tick, -1, fwdActive, vm.blocked);
@@ -360,6 +371,7 @@ export function renderDiodePane(container, state, callbacks) {
         </div>
         <div class="cnode chamber ${vm.blocked ? "blocked" : ""}">
           <div class="cnode-title">diode airlock</div>
+          <div class="diod-stage${isWarning ? " amber" : ""}" data-diod-state="${diodState}">${renderDiodSvg(diodState, tick)}<div class="diod-cap">DIOD · ${esc(diodLabel)}</div></div>
           <div class="cnode-row mist">1. ${esc(vm.chamberIn)}</div>
           <div class="cnode-row ${isWarning ? "amber" : ""}">${esc(vm.chamberShield)}</div>
           <div class="cnode-row mist">2. ${esc(vm.chamberOut)}</div>

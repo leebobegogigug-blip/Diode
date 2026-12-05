@@ -288,6 +288,10 @@ async function test_te_carbon_dark_tokens_and_anti_goals() {
     path.join(WEB_ROOT, "src", "diode_pane.js"),
     "utf8"
   );
+  const diodeSpriteJs = fs.readFileSync(
+    path.join(WEB_ROOT, "src", "diode_sprite.js"),
+    "utf8"
+  );
   const overviewJs = fs.readFileSync(
     path.join(WEB_ROOT, "src", "overview_pane.js"),
     "utf8"
@@ -321,6 +325,7 @@ async function test_te_carbon_dark_tokens_and_anti_goals() {
     ["styles/terminal.css", customCss],
     ["src/pty_pane.js", ptyJs],
     ["src/diode_pane.js", diodeJs],
+    ["src/diode_sprite.js", diodeSpriteJs],
     ["src/overview_pane.js", overviewJs],
     ["src/app.js", appJs],
   ]) {
@@ -613,6 +618,144 @@ async function test_app_nav_modal_focus_and_help_mobile_css() {
   console.log("PASS: test_app_nav_modal_focus_and_help_mobile_css");
 }
 
+async function test_diode_sprite_svg_and_state_mapping() {
+  const {
+    DIOD_WIDTH,
+    DIOD_HEIGHT,
+    DIOD_COLORS,
+    DIOD_FRAMES,
+    resolveDiodState,
+    renderDiodSvg,
+  } = await import("../src/diode_sprite.js");
+  const { renderDiodePane } = await import("../src/diode_pane.js");
+
+  assert.equal(DIOD_WIDTH, 20);
+  assert.equal(DIOD_HEIGHT, 14);
+  assert.deepEqual(Object.keys(DIOD_COLORS).sort(), ["A", "D", "G", "K", "M"]);
+  assert.equal(Object.keys(DIOD_FRAMES).sort().join(","), "armed,blocked,forward,hold");
+  for (const st of ["armed", "forward", "hold", "blocked"]) {
+    assert.equal(DIOD_FRAMES[st].length, 2, `${st} must have 2 frames`);
+    for (let f = 0; f < 2; f++) {
+      assert.equal(DIOD_FRAMES[st][f].length, 14, `${st}[${f}] must have 14 rows`);
+      for (const row of DIOD_FRAMES[st][f]) {
+        assert.equal(row.length, 20, `${st}[${f}] row must have length 20`);
+        assert.match(row, /^[.KDGMA]{20}$/, `${st}[${f}] row contains invalid char`);
+      }
+    }
+  }
+
+  assert.equal(resolveDiodState({ blocked: true }, "blocked"), "blocked");
+  assert.equal(resolveDiodState({ blocked: true, confirm: 2, outbox: 1 }, "confirm"), "blocked");
+  assert.equal(resolveDiodState({ blocked: false, confirm: 2 }, "confirm"), "hold");
+  assert.equal(resolveDiodState({ blocked: false, confirm: 0, stateTone: "amber" }, "live"), "hold");
+  assert.equal(resolveDiodState({ blocked: false, confirm: 0, outbox: 1 }, "forward"), "forward");
+  assert.equal(resolveDiodState({ blocked: false, confirm: 0, outbox: 0, inbox: 1 }, "live"), "forward");
+  assert.equal(
+    resolveDiodState({ blocked: false, confirm: 0, outbox: 0, inbox: 0, workerJob: "DIODE J-0007 · busy" }, "live"),
+    "forward"
+  );
+  assert.equal(resolveDiodState({ blocked: false, confirm: 0, outbox: 0, inbox: 0 }, "live"), "armed");
+  assert.equal(resolveDiodState(null, "live"), "armed");
+
+  const svgFallback = renderDiodSvg("bogus", -3.7);
+  assert.equal(svgFallback.includes('shape-rendering="crispEdges"'), true);
+  assert.equal(svgFallback.includes('width="80"'), true);
+  assert.equal(svgFallback.includes('height="56"'), true);
+  assert.equal(svgFallback.includes('viewBox="0 0 20 14"'), true);
+  assert.equal(svgFallback.includes('aria-label="Diod pixel sprite: armed"'), true);
+  assert.equal(svgFallback.includes("<rect "), true);
+  assert.equal(svgFallback, renderDiodSvg("armed", 1));
+  assert.equal(renderDiodSvg(null, null), renderDiodSvg("armed", 0));
+  assert.equal(renderDiodSvg(undefined, NaN), renderDiodSvg("armed", 0));
+  assert.equal(renderDiodSvg("hold", true), renderDiodSvg("hold", 0));
+
+  for (const st of ["armed", "forward", "hold", "blocked"]) {
+    const s0 = renderDiodSvg(st, 0);
+    const s1 = renderDiodSvg(st, 1);
+    assert.notEqual(s0, s1, `${st} frame 0 and frame 1 must animate`);
+    for (const s of [s0, s1]) {
+      assert.equal(/\sr[xy]\s*=/.test(s), false, `${st} SVG must not contain rx/ry`);
+      assert.equal(/<b>|<\/b>|gradient|#fb7185|#22d3ee|#c084fc|#34d399/i.test(s), false);
+    }
+  }
+
+  const renderPane = (mode, tick, initialScroll = 0) => {
+    let html = "";
+    const container = {
+      firstElementChild: initialScroll ? { scrollTop: initialScroll } : null,
+      get innerHTML() {
+        return html;
+      },
+      set innerHTML(v) {
+        html = v;
+        this.firstElementChild = { scrollTop: 0 };
+      },
+      querySelectorAll() {
+        return [];
+      },
+    };
+    renderDiodePane(
+      container,
+      { mode, step: 2, tick, telemetry: null },
+      { onSetMode() {}, onSetStep() {} }
+    );
+    return { html, scrollTop: container.firstElementChild.scrollTop };
+  };
+
+  for (const [mode, expectedState, expectedCap, expectAmber] of [
+    ["live", "armed", "DIOD · ARMED", false],
+    ["forward", "forward", "DIOD · FWD V&gt;Vth", false],
+    ["confirm", "hold", "DIOD · V&lt;Vth HOLD", true],
+    ["blocked", "blocked", "DIOD · R-BLOCK", true],
+  ]) {
+    const r0 = renderPane(mode, 0);
+    const r1 = renderPane(mode, 1);
+    assert.equal(r0.html.includes("diod-stage"), true, `mode=${mode} must render .diod-stage`);
+    assert.equal(
+      r0.html.includes(`data-diod-state="${expectedState}"`),
+      true,
+      `mode=${mode} must set data-diod-state="${expectedState}"`
+    );
+    assert.equal(
+      r0.html.includes(expectedCap),
+      true,
+      `mode=${mode} must render caption ${expectedCap}`
+    );
+    assert.equal(
+      r0.html.includes("diod-stage amber"),
+      expectAmber,
+      `mode=${mode} amber stage class mismatch`
+    );
+    assert.notEqual(r0.html, r1.html, `mode=${mode} must update SVG between tick 0 and tick 1`);
+  }
+
+  // Verify scrollTop preservation across repeated tick renders with .diod-stage mounted
+  const scrollContainer = {
+    firstElementChild: null,
+    _html: "",
+    get innerHTML() {
+      return this._html;
+    },
+    set innerHTML(v) {
+      this._html = v;
+      this.firstElementChild = { scrollTop: 0 };
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+  renderDiodePane(scrollContainer, { mode: "confirm", step: 1, tick: 0, telemetry: null }, { onSetMode() {}, onSetStep() {} });
+  scrollContainer.firstElementChild.scrollTop = 188;
+  renderDiodePane(scrollContainer, { mode: "confirm", step: 1, tick: 1, telemetry: null }, { onSetMode() {}, onSetStep() {} });
+  assert.equal(scrollContainer.firstElementChild.scrollTop, 188, "scrollTop must persist across .diod-stage tick updates");
+
+  const distJs = fs.readFileSync(path.join(WEB_ROOT, "dist", "app.js"), "utf8");
+  assert.equal(distJs.includes("renderDiodSvg"), true, "dist/app.js must bundle renderDiodSvg");
+  assert.equal(distJs.includes("resolveDiodState"), true, "dist/app.js must bundle resolveDiodState");
+
+  console.log("PASS: test_diode_sprite_svg_and_state_mapping");
+}
+
 await test_b64_to_uint8array_roundtrip();
 await test_mux_tree_split_focus_zoom_and_remove();
 await test_pty_controller_reattaches_existing_element_on_remount();
@@ -622,4 +765,5 @@ await test_diode_pane_tick_preserves_scroll_and_no_flex_squish();
 test_dist_bundle_enforces_terminal_anti_goals();
 await test_te_carbon_dark_tokens_and_anti_goals();
 await test_app_nav_modal_focus_and_help_mobile_css();
-console.log("ALL FRONTEND TESTS PASSED (9/9)");
+await test_diode_sprite_svg_and_state_mapping();
+console.log("ALL FRONTEND TESTS PASSED (10/10)");

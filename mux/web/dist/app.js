@@ -352,7 +352,206 @@ class PtyPaneController {
 }
 
 
+/* ── src/diode_sprite.js ── */
+const DIOD_WIDTH = 20;
+const DIOD_HEIGHT = 14;
+const DIOD_COLORS = {
+  K: "#0f0e12",
+  D: "#26252b",
+  G: "#b2b2b2",
+  M: "#f6f8f7",
+  A: "#f0a800",
+};
+const DIOD_FRAMES = {
+  "armed": [
+    [
+      "....................",
+      "....................",
+      "....................",
+      "....GGGGGGGGMMGG....",
+      "...GDDDDDDDDMMDDG...",
+      "...GDMDDDMDDMMDDG...",
+      ".GGGDMDDDMDDMMDDGGG.",
+      "...GDDDDDDDDMMDDG...",
+      "...GKKKKKKKKMMKKG...",
+      "....GGGGGGGGMMGG....",
+      "....GG.GG..GG.GG....",
+      "....GG.GG..GG.GG....",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ],
+    [
+      "....................",
+      "....................",
+      "....................",
+      "....GGGGGGGGMMGG....",
+      "...GDDDDDDDDMMDDG...",
+      "...GDDDDDDDDMMDDG...",
+      "MGGGDKDDDKDDMMDDGGG.",
+      "...GDDDDDDDDMMDDG...",
+      "...GKKKKKKKKMMKKG...",
+      "....GGGGGGGGMMGG....",
+      "....GG.GG..GG.GG....",
+      "....GG.GG..GG.GG....",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ]
+  ],
+  "forward": [
+    [
+      "....................",
+      "....................",
+      "....................",
+      "....GGGGGGGGMMGG....",
+      "...GDDDDDDDDMMDDG...",
+      "...GDMDDDMDDMMDDGM..",
+      "MGGGDMDDDMDDMMDDGMM.",
+      "...GDDDDDDDDMMDDGM..",
+      "...GKKKKKKKKMMKKG...",
+      "....GGGGGGGGMMGG....",
+      "....GG.GG..GG.GG....",
+      "....GG.....GG.......",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ],
+    [
+      "....................",
+      "....................",
+      "....................",
+      "....GGGGGGGGMMGG....",
+      "...GDDDDDDDDMMDDG...",
+      "...GDMDDDMDDMMDDG.M.",
+      ".MGGDMDDDMDDMMDDGGMM",
+      "...GDDDDDDDDMMDDG.M.",
+      "...GKKKKKKKKMMKKG...",
+      "....GGGGGGGGMMGG....",
+      "....GG.GG..GG.GG....",
+      ".......GG.....GG....",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ]
+  ],
+  "hold": [
+    [
+      "....AAAAAAAAAAAA....",
+      "....AA........AA....",
+      "....................",
+      "....GGGGGGGGAAGG....",
+      ".A.GDDDDDDDDAADDG.A.",
+      ".G.GDADDDADDAADDG.G.",
+      ".GGGDADDDADDAADDGGG.",
+      "...GDDDDDDDDAADDG...",
+      "...GKKKKKKKKAAKKG...",
+      "....GGGGGGGGAAGG....",
+      "....GG.GG..GG.GG....",
+      "....GG.GG..GG.GG....",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ],
+    [
+      "....AA........AA....",
+      "....AAAAAAAAAAAA....",
+      "....................",
+      "....GGGGGGGGAAGG....",
+      ".A.GDDDDDDDDAADDG.A.",
+      ".G.GDADDDADDAADDG.G.",
+      ".GGGDADDDADDAADDGGG.",
+      "...GDDDDDDDDAADDG...",
+      "...GKKKKKKKKAAKKG...",
+      "....GGGGGGGGAAGG....",
+      "....GG.GG..GG.GG....",
+      "....GG.GG..GG.GG....",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ]
+  ],
+  "blocked": [
+    [
+      "....................",
+      "....................",
+      "...............AA...",
+      "...GGGGGGGGMMG.AA...",
+      "..GDDDDDDDDMMDGAA..A",
+      "..GDMDDDMDDMMDGAA.A.",
+      "GGGDMDDDMDDMMDGAAAAA",
+      "..GDDDDDDDDMMDGAA.A.",
+      "..GKKKKKKKKMMKGAA..A",
+      "...GGGGGGGGMMG.AA...",
+      "...GG.GG.GG.GG.AA...",
+      "...GG.GG.GG.GG.AA...",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ],
+    [
+      "....................",
+      "....................",
+      "...............AA.A.",
+      "...GGGGGGGGMMG.AA..A",
+      "..GDDDDDDDDMMDGAA...",
+      "..GDMDDDMDDMMDGAA.A.",
+      "GGGDMDDDMDDMMDGAA...",
+      "..GDDDDDDDDMMDGAA.A.",
+      "..GKKKKKKKKMMKGAA...",
+      "...GGGGGGGGMMG.AA..A",
+      "...GG.GG.GG.GG.AA.A.",
+      "...GG.GG.GG.GG.AA...",
+      "..DDDDDDDDDDDDDDDD..",
+      "...................."
+    ]
+  ]
+};
+function resolveDiodState(vm, mode) {
+  if (vm && vm.blocked) {
+    return "blocked";
+  }
+  if (mode === "confirm" || (vm && (vm.confirm > 0 || vm.stateTone === "amber"))) {
+    return "hold";
+  }
+  if (
+    mode === "forward" ||
+    (vm && (vm.outbox > 0 || vm.inbox > 0 || String(vm.workerJob || "").includes("busy")))
+  ) {
+    return "forward";
+  }
+  return "armed";
+}
+function renderDiodSvg(state, tick = 0) {
+  const safeState =
+    typeof state === "string" && Object.prototype.hasOwnProperty.call(DIOD_FRAMES, state)
+      ? state
+      : "armed";
+  const numericTick = typeof tick === "boolean" ? 0 : Number(tick);
+  const frameIdx = (Number.isFinite(numericTick) ? Math.abs(Math.trunc(numericTick)) : 0) % 2;
+  const rows = DIOD_FRAMES[safeState][frameIdx];
+  const rects = [];
+
+  for (let y = 0; y < DIOD_HEIGHT; y++) {
+    const row = rows[y];
+    let x = 0;
+    while (x < DIOD_WIDTH) {
+      const ch = row[x];
+      if (ch === ".") {
+        x += 1;
+        continue;
+      }
+      let runEnd = x + 1;
+      while (runEnd < DIOD_WIDTH && row[runEnd] === ch) {
+        runEnd += 1;
+      }
+      const fill = DIOD_COLORS[ch];
+      if (fill) {
+        rects.push(`<rect x="${x}" y="${y}" width="${runEnd - x}" height="1" fill="${fill}"/>`);
+      }
+      x = runEnd;
+    }
+  }
+
+  return `<svg class="diod-svg" width="80" height="56" viewBox="0 0 20 14" shape-rendering="crispEdges" role="img" aria-label="Diod pixel sprite: ${safeState}">${rects.join("")}</svg>`;
+}
+
+
 /* ── src/diode_pane.js ── */
+
 const GATES_DEF = [
   ["D1", "ROOM격리"],
   ["D2", "폐쇄형식"],
@@ -365,6 +564,13 @@ const GATES_DEF = [
 ];
 
 const WARN_TRIANGLE_SVG = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><polygon points="10,2 19,18 1,18"/><line x1="10" y1="8" x2="10" y2="13"/><line x1="10" y1="15" x2="10" y2="16"/></svg>`;
+
+const DIOD_LABELS = {
+  armed: "ARMED",
+  forward: "FWD V>Vth",
+  hold: "V<Vth HOLD",
+  blocked: "R-BLOCK",
+};
 const SIM_SCENARIOS = {
   forward: {
     stateTone: "neutral",
@@ -597,6 +803,8 @@ function renderDiodePane(container, state, callbacks) {
   const { mode, step, tick, telemetry } = state;
   const vm = buildViewModel(mode, step, telemetry);
   const isWarning = vm.stateTone === "amber" || vm.stateTone === "block";
+  const diodState = resolveDiodState(vm, mode);
+  const diodLabel = DIOD_LABELS[diodState] || "ARMED";
   const fwdActive = !vm.blocked && vm.confirm === 0;
   const inRail = pulseRail(tick, 1, true, vm.blocked);
   const outRail = pulseRail(tick, -1, fwdActive, vm.blocked);
@@ -712,6 +920,7 @@ function renderDiodePane(container, state, callbacks) {
         </div>
         <div class="cnode chamber ${vm.blocked ? "blocked" : ""}">
           <div class="cnode-title">diode airlock</div>
+          <div class="diod-stage${isWarning ? " amber" : ""}" data-diod-state="${diodState}">${renderDiodSvg(diodState, tick)}<div class="diod-cap">DIOD · ${esc(diodLabel)}</div></div>
           <div class="cnode-row mist">1. ${esc(vm.chamberIn)}</div>
           <div class="cnode-row ${isWarning ? "amber" : ""}">${esc(vm.chamberShield)}</div>
           <div class="cnode-row mist">2. ${esc(vm.chamberOut)}</div>
