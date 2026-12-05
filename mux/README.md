@@ -27,6 +27,16 @@ TE Carbon Dark 계측기 규격(`#0f0e12` Carbon · `#000000` Ink Black · `#f6f
 | `[04]` | **`03 / opencode` (inside PTY)** | 작업 폴더에서 실행되는 내부 에이전트 패인 (`256-bit` 무작위 비밀번호 인증 전용) |
 | `[05]` | **하단 `tmux` 상태 바 (`#tmux-bar`)** | 창 탭 전환(`0:overview`, `1:main*`), `ws:ok`, `diode:ok`, `wrk:online` 상태 표시 |
 
+### 에어록 마스코트 `Diod` (`02 / diode` 실시간 OLED 스테이지)
+
+`02 / diode` 에어록 패인의 중앙 카드(`.diod-stage`)에는 TE Carbon Dark 규격의 `20×14` 도트 마스코트 **Diod**가 올라갑니다. `[l] [1] [2] [3]` 시뮬레이터 전환과 실시간 텔레메트리에 맞춰 `ARMED` · `FORWARD` · `V<Vth HOLD` · `BLOCKED` 4가지 상태를 2프레임(`F0` · `F1`) 인라인 `<svg shape-rendering="crispEdges">`로 애니메이션하며, 승인 대기(`V<Vth`)와 역류 차단 상태에서는 호박색(`#f0a800`) 테두리로 경고를 알립니다.
+
+<p align="center">
+<img src="docs/img/diod-mascot.svg" alt="Clawd와 Diod와 opencode 경계 흐름 아래에 ARMED, FORWARD V>Vth, V<Vth HOLD, BLOCKED 4가지 Diod 픽셀 액션 포즈 카드가 TE Carbon Dark OLED 뷰포트로 나란히 배치된 도식" width="100%">
+<br>
+<sub><b><code>02 / diode</code> 실시간 연동:</b> <code>ARMED</code>(대기) · <code>FWD V&gt;Vth</code>(순방향 통과) · <code>V&lt;Vth HOLD</code>(호박색 승인 대기) · <code>R-BLOCK</code>(캐소드 방패 역류 차단 · 유출 0B) 포즈가 <code>mux/web/src/diode_sprite.js</code>와 <code>diodelib/sprite.py</code>에서 동일하게 동작합니다.</sub>
+</p>
+
 ## 실제 화면 (TE Carbon Dark)
 
 <p align="center">

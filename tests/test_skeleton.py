@@ -427,6 +427,7 @@ class TestDocs(unittest.TestCase):
         imgs = re.findall(r'<img\s[^>]*src="([^"]+)"[^>]*alt="([^"]+)"', text)
         self.assertGreaterEqual(len(imgs), 2)
         self.assertEqual([src for src, _ in imgs].count("docs/img/diode-banner.png"), 1)
+        self.assertIn("mux/docs/img/diod-mascot.svg", [src for src, _ in imgs])
         for src, alt in imgs:
             self.assertNotIn("http", src)                                   # 바깥 주소로 가져오지 않는다 (W-03)
             if src != "docs/img/diode-banner.png":
@@ -446,6 +447,7 @@ class TestDocs(unittest.TestCase):
             self.assertFalse(0x1F000 <= ord(ch) <= 0x1FAFF or ch in wide, "mux/README.md: U+%04X" % ord(ch))
         mux_imgs = re.findall(r'<img\s[^>]*src="([^"]+)"[^>]*alt="([^"]+)"', mux_readme)
         self.assertGreaterEqual(len(mux_imgs), 6)
+        self.assertIn("docs/img/diod-mascot.svg", [src for src, _ in mux_imgs])
         for src, alt in mux_imgs:
             self.assertNotIn("http", src)
             full = os.path.normpath(os.path.join(ROOT, "mux", *src.split("/")))
@@ -456,6 +458,7 @@ class TestDocs(unittest.TestCase):
         mux_img_dir = os.path.join(ROOT, "mux", "docs", "img")
         expected_assets = {
             "architecture-flow.svg",
+            "diod-mascot.svg",
             "layout-workspace.svg",
             "ui-workspace-forward.png",
             "ui-workspace-confirm.png",
@@ -466,6 +469,16 @@ class TestDocs(unittest.TestCase):
         actual_assets = set(os.listdir(mux_img_dir))
         self.assertTrue(expected_assets.issubset(actual_assets), sorted(expected_assets - actual_assets))
 
+        from diodelib import sprite as sprite_mod
+
+        sprite_js = read("mux/web/src/diode_sprite.js")
+        m = re.search(r"export\s+const\s+DIOD_FRAMES\s*=\s*(\{.*?\});", sprite_js, re.S)
+        self.assertIsNotNone(m, "DIOD_FRAMES not found in mux/web/src/diode_sprite.js")
+        js_frames = json.loads(m.group(1))
+        py_frames = {state: [list(frame) for frame in frames] for state, frames in sprite_mod.FRAMES.items()}
+        self.assertEqual(js_frames, py_frames)
+
+        carbon_hex = {"000000", "0f0e12", "17161c", "26252b", "66656d", "b2b2b2", "f6f8f7", "f0a800", "332505"}
         for svg_name in sorted(f for f in actual_assets if f.endswith(".svg")):
             svg_text = read("mux/docs/img/" + svg_name)
             for url in re.findall(r"https?://[^\s\"'<>]+", svg_text, re.I):
@@ -473,7 +486,11 @@ class TestDocs(unittest.TestCase):
             for hex_color in re.findall(r"#([0-9a-fA-F]{6})\b", svg_text):
                 r, g, b = int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16)
                 self.assertFalse(r > 120 and g < r * 0.45 and b < r * 0.45, "%s red hex #%s" % (svg_name, hex_color))
+                if svg_name == "diod-mascot.svg":
+                    self.assertIn(hex_color.lower(), carbon_hex, "%s non-carbon hex #%s" % (svg_name, hex_color))
             self.assertNotRegex(svg_text, r'\b(?:rx|ry)\s*=\s*"(?!0(?:"|px"))[^"]+"')
+            if svg_name == "diod-mascot.svg":
+                self.assertIn('shape-rendering="crispEdges"', svg_text)
 
     def test_w10_exception_names_the_one_banner(self):
         rules = read("RULES.md")

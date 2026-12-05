@@ -15,7 +15,7 @@
 <p align="center"><sub>
 CLAUDE CODE PLUGIN · REPO 하나 = PLUGIN 하나 = MARKETPLACE 하나<br>
 Python 3.8+ · standard library only (선택형 <code>diode-mux</code> 단일 실행 파일 별도)<br>
-테스트 1272 · WINDOWS + UBUNTU CI
+테스트 1285 · WINDOWS + UBUNTU CI
 </sub></p>
 
 ## Diode는 무엇인가요?
@@ -47,6 +47,16 @@ PN junction diode는 current를 한쪽으로만 흘립니다. forward bias에서
 - **forward는 열려 있어요.** Claude가 `dispatch`로 넘긴 instruction은 사람이 confirm window에서 한 번 확인한 뒤 in-house LLM으로 들어갑니다. Claude에게 돌아오는 것은 `{"sent": true, "job": "J-0001"}` 한 줄뿐이고, in-house LLM의 response나 log는 이 길로 되돌아오지 않아요.
 - **reverse는 막혀 있어요.** raw data folder에서 연 session, in-house term이 들어간 prompt, raw data를 읽으려는 tool call, 그리고 `diode-mux`의 접속 토큰 파일(`runtime.json`) · 루프백 포트를 부르는 호출까지 hook이 모두 막습니다. hook에 문제가 생겨도 열리지 않고 그대로 닫혀요 (fail-closed).
 - **threshold는 화면에 그대로 보입니다.** check를 모두 통과한 글은 `DIODE V>Vth 통과`, 하나라도 걸린 글은 `DIODE V<Vth 막힘 · D2 x2 @ask`로 표시돼요.
+
+### 경계를 지키는 도트 마스코트 — Diod
+
+외부 Claude(**Clawd**)와 내부 `opencode` 사이를 지키는 **Diod**(`20×14` 도트)는 현재 경계 상태를 4가지 액션(`ARMED` · `FORWARD` · `HOLD` · `BLOCKED`)으로 보여줍니다. `tkinter` 승인 창(`confirm`) · 문장 가명화 창(`speak`)과 `diode-mux`의 `02 / diode` 에어록 패인이 같은 도트 매트릭스를 공유해, 외부 CDN 없이 어느 창에서나 상태가 한눈에 들어와요.
+
+<p align="center">
+<img src="mux/docs/img/diod-mascot.svg" alt="Clawd와 Diod와 opencode 경계 도식 아래에 ARMED, FORWARD V>Vth, V<Vth HOLD, BLOCKED 4가지 Diod 픽셀 액션 포즈 카드가 TE Carbon Dark 화면으로 나란히 놓인 그림" width="100%">
+<br>
+<sub><b>Diod 4대 액션 상태:</b> <code>ARMED</code>(경계 대기) · <code>FORWARD</code>(<code>V&gt;Vth</code> 순방향 통과) · <code>HOLD</code>(<code>V&lt;Vth</code> 사람 승인 대기) · <code>BLOCKED</code>(캐소드 방패 역류 차단 · 유출 0B).</sub>
+</p>
 
 ## Make it leak — 단, 가리고 정규화해서
 
