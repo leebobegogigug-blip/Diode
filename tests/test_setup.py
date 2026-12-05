@@ -109,8 +109,37 @@ class Check(Base):
         self.assertEqual(code, 3)
         self.assertEqual(lines[-1], "결과: 확인 필요")
         text = "\n".join(lines)
-        self.assertIn("사전이 비어 있음", text)
+        self.assertIn("사전 0개 (선택)", text)
+        self.assertIn("원자료 폴더 0개 (방 밖 전체 차단)", text)
+        self.assertIn("사내 LLM 판정 (D7) 설정이 없음 — 보내기를 막습니다", text)
+        self.assertNotIn("사전이 비어 있음", text)
+        self.assertNotIn("원자료 폴더 목록이 비어 있음", text)
         self.assertIn("훅 자체 시험 OK", text)
+
+    def test_zero_config_llm_only_check_formats_counts_and_is_ok(self):
+        self.ready_policy(words=[], raw_dirs=[])
+        room.create_room(self.room, [])
+        lines, code = self.lines()
+        self.assertEqual((code, lines[-1]), (0, "결과: OK"))
+        text = "\n".join(lines)
+        self.assertIn("사전 0개 (선택) · 원자료 폴더 0개 (방 밖 전체 차단) · 안쪽 도구 이름 0개 (+ 기본 opencode)", text)
+        self.ready_policy(words=[], raw_dirs=[self.raw])
+        room.create_room(self.room, [self.raw])
+        lines2, code2 = self.lines()
+        self.assertEqual((code2, lines2[-1]), (0, "결과: OK"))
+        self.assertIn("원자료 폴더 1개", "\n".join(lines2))
+
+    def test_hook_selftest_passes_under_zero_config_with_unreachable_llm(self):
+        from unittest import mock
+        env = {"HOME": self.tmp, "USERPROFILE": self.tmp, "LOCALAPPDATA": os.path.join(self.tmp, "AppData", "Local")}
+        with mock.patch.dict(os.environ, env):
+            os.environ.pop("DIODE_HOME", None)
+            data_dir = room.default_data_dir()
+            os.makedirs(data_dir, exist_ok=True)
+            with open(os.path.join(data_dir, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "policy": {"raw_dirs": []},
+                           "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "kit-model"}}, f)
+            self.assertTrue(setup.hook_selftest())
 
     def test_all_ready_is_ok(self):
         self.ready_policy()
@@ -203,8 +232,19 @@ class RunSetup(Base):
         self.assertEqual(launched, [1])
         self.assertEqual(code, 3)
         self.assertFalse(os.path.exists(self.room))
-        self.assertIn("정책 창을 엽니다", "\n".join(lines))
-        self.assertNotIn(WORD, "\n".join(lines))
+        text = "\n".join(lines)
+        self.assertIn("정책 창을 엽니다", text)
+        self.assertIn("06 llm", text)
+        self.assertIn("01 사전 · 02 원자료 폴더", text)
+        self.assertNotIn(WORD, text)
+
+    def test_zero_config_llm_only_setup_creates_room_and_checks_ok(self):
+        self.ready_policy(words=[], raw_dirs=[])
+        lines, code = setup.run_setup(self.home, path=self.room)
+        self.assertEqual((code, lines[-1]), (0, "결과: OK"))
+        text = "\n".join(lines)
+        self.assertIn("원자료 폴더 0개 (방 밖 전체 차단)", text)
+        self.assertIn("사전 0개 (선택)", text)
 
     def test_ready_makes_the_room_without_the_window(self):
         self.ready_policy()
@@ -223,6 +263,7 @@ class RunSetup(Base):
             lines, code = setup.run_setup(self.home, path=self.room)
         text = "\n".join(lines)
         self.assertIn("E-07", text)
+        self.assertIn("06 llm", text)
         self.assertNotIn("정책 창을 엽니다", text)
         launch.assert_not_called()
         self.assertFalse(os.path.exists(self.room))
@@ -352,6 +393,40 @@ class PolicyCommands(Base):
                            stderr=subprocess.PIPE, env=env, timeout=60)
         self.assertEqual((p.returncode, json.loads(p.stdout.decode("utf-8"))), (1, {"saved": False, "error": "E-07"}))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, ".local", "share", "diode", "dictionary.json")))
+
+    def test_run_install_seed_policy_makes_setup_ready_and_creates_room(self):
+        from diodelib import hook
+        kit_dir = os.path.join(ROOT, "kit")
+        old_path = list(sys.path)
+        sys.path.insert(0, kit_dir)
+        try:
+            import run_hooks as rh
+            import run_install as ri
+        finally:
+            sys.path[:] = old_path
+
+        d7_srv = rh.start_d7_server("auto")
+        try:
+            url = "http://127.0.0.1:%d/v1" % d7_srv.server_address[1]
+            ri.seed_policy(self.home, "kitwordalpha", self.raw, self.room, url)
+            self.assertEqual(config.ready(self.home), (True, []))
+            lines, code = setup.run_setup(self.home)
+            self.assertEqual((code, room.room_state(self.room)), (0, "ok"))
+            self.assertIn("방을 만들었습니다", lines[0])
+            s = hook.load_settings(self.home)
+            self.assertEqual(
+                hook.on_prompt({"prompt": "안녕", "permission_mode": "default"}, s, self.room),
+                (0, "", ""),
+            )
+            self.assertEqual(d7_srv.hits, 1)
+            self.assertEqual(
+                hook.on_prompt({"prompt": "이건 kit-word alpha 야", "permission_mode": "default"}, s, self.room)[0],
+                2,
+            )
+            self.assertEqual(d7_srv.hits, 1)
+        finally:
+            d7_srv.shutdown()
+            d7_srv.server_close()
 
 
 if __name__ == "__main__":

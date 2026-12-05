@@ -26,8 +26,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, REPO)
+import run_hooks as rh  # noqa: E402
 import run_kit as rk  # noqa: E402
 from diodelib import config, room  # noqa: E402
+
+
+def seed_policy(data_dir, word, raw_dir, room_path, llm_url):
+    """사람 역할: 정책 입력 (06 llm 포함 · 일꾼은 달지 않는다 → dispatch 는 E-01)."""
+    config.apply_state(data_dir, {
+        "words": [word],
+        "raw_dirs": [raw_dir],
+        "room_path": room_path,
+        "llm": {"base_url": llm_url, "model": "kit-d7"},
+    })
 
 
 def data_dir_of(home):
@@ -93,6 +104,7 @@ def main(argv=None):
     e = Env(a.claude)
     word = rk.CANARY["dict_word"]
     results = []
+    d7_srv = None
 
     def check(name, ok, why):
         results.append(ok)
@@ -103,8 +115,11 @@ def main(argv=None):
         c2, o2 = e.cli("plugin", "install", "diode@diode")
         check("I1", c1 == 0 and c2 == 0 and "Successfully installed" in o2, "마켓플레이스 추가 %s · 설치 %s" % (c1, c2))
 
-        # 사람 역할: 정책 입력 (창이 쓰는 같은 저장 함수 · 일꾼은 달지 않는다 → dispatch 는 E-01)
-        config.apply_state(data_dir_of(e.home), {"words": [word], "raw_dirs": [e.raw], "room_path": e.room})
+        d7_srv = rh.start_d7_server("auto")
+        seed_policy(
+            data_dir_of(e.home), word, e.raw, e.room,
+            "http://127.0.0.1:%d/v1" % d7_srv.server_address[1],
+        )
 
         code, n, stdout, body = e.ask("/diode:setup", e.other)
         made = room.room_state(e.room)
@@ -136,6 +151,9 @@ def main(argv=None):
         code, n, stdout, body = e.ask("읽어", e.room, steps=steps, args=["--allowedTools", "Read"])
         check("I6", rk.CANARY["raw_text"] not in body and "DIODE" in body, "방에서 원자료 읽기 → 막힘 · 원자료 카나리아가 Claude 에게 안 감")
     finally:
+        if d7_srv is not None:
+            d7_srv.shutdown()
+            d7_srv.server_close()
         if not a.keep:
             shutil.rmtree(e.work, ignore_errors=True)
     bad = results.count(False)

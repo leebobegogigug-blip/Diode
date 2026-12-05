@@ -24,10 +24,11 @@ import os
 import re
 import sys
 
-from . import scan
+from . import judge, scan
 from .room import PLUGIN_ROOT, default_data_dir, inside, is_protected, norm, overlaps, room_state, sha256_file
 
 PROMPT_CHECKS = ("D2", "D3")
+PROMPT_LLM_TIMEOUT_SEC = 8.0
 FILE_TOOLS = ("Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep", "LS")
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # 방에서 쓸 수 있는 도구 (이 밖은 막는다 — 새 도구가 생겨도 막는 쪽)
@@ -40,6 +41,7 @@ ROOM_PERMISSION_MODES = frozenset(["default", "plan", "acceptEdits", "dontAsk"])
 
 MSG = {
     "raw_prompt": "DIODE V<Vth: 원자료 폴더에서 Claude 를 열었습니다 · 방에서 여세요",
+    "outside_room": "DIODE V<Vth: 방 밖에서 Claude 를 열었습니다 · 방에서 여세요 (/diode:setup · /diode:status 는 가능)",
     "raw_tool": "DIODE V<Vth: 원자료 폴더 - 모든 도구를 막습니다",
     "changed": "DIODE V<Vth: 방 설정이 바뀌었습니다 (changed) · 방의 .claude 설정을 되돌리거나 방을 지운 뒤 방 밖에서 /diode:room 을 다시 하세요",
     "auto": "DIODE V<Vth: 방은 수동 권한 모드로 쓰세요 (auto 막음)",
@@ -80,7 +82,7 @@ class Settings(object):
     """훅이 쓰는 설정. state: "unset" (데이터 폴더에 사전 · 설정이 없음) · "ok" · "broken"."""
 
     def __init__(self, state, policy=None, raw_dirs=(), web_search=True, home=None, inner_tools=INNER_TOOLS_DEFAULT,
-                 user_dir=None, user_home=None, local_appdata=None):
+                 user_dir=None, user_home=None, local_appdata=None, llm=None):
         self.user_dir = user_dir
         self.user_home = user_home
         self.local_appdata = local_appdata
@@ -90,6 +92,7 @@ class Settings(object):
         self.web_search = web_search
         self.home = home
         self.inner_tools = tuple(inner_tools)
+        self.llm = llm
 
 
 def load_settings(home):
@@ -100,12 +103,16 @@ def load_settings(home):
     try:
         raw_dirs = []
         web_search = True
+        llm = None
         if os.path.exists(cfg_path):
             with open(cfg_path, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
-            if not isinstance(cfg, dict) or cfg.get("format") != 1:
+            if not isinstance(cfg, dict) or isinstance(cfg.get("format"), bool) or cfg.get("format") != 1:
                 raise ValueError("설정 꼴")
-            pol = cfg.get("policy") or {}
+            raw_pol = cfg.get("policy")
+            if raw_pol is not None and not isinstance(raw_pol, dict):
+                raise ValueError("설정 꼴")
+            pol = raw_pol or {}
             raw_dirs = pol.get("raw_dirs", [])
             if not isinstance(raw_dirs, list) or not all(isinstance(x, str) and x for x in raw_dirs):
                 raise ValueError("raw_dirs")
@@ -114,10 +121,12 @@ def load_settings(home):
             if not isinstance(extra, list) or not all(isinstance(x, str) and x.strip() for x in extra):
                 raise ValueError("inner_tools")
             inner = tuple(sorted(set(INNER_TOOLS_DEFAULT) | set(x.strip().lower() for x in extra)))
+            llm = scan.valid_llm(cfg.get("llm"))
         else:
             inner = INNER_TOOLS_DEFAULT
-        policy = scan.policy_from_home(home)
-        return Settings("ok", policy=policy, raw_dirs=raw_dirs, web_search=web_search, home=home, inner_tools=inner)
+        policy = scan.policy_from_home(home, require_rule=False)
+        return Settings("ok", policy=policy, raw_dirs=raw_dirs, web_search=web_search,
+                        home=home, inner_tools=inner, llm=llm)
     except Exception:
         return Settings("broken", home=home)
 
@@ -269,6 +278,9 @@ def mode_of(project_dir, settings):
         return "room", st
     if st == "changed":
         return "raw", st
+    if settings.state == "ok" and not settings.raw_dirs and (
+            settings.llm is not None or bool(settings.policy and settings.policy.word_keys)):
+        return "raw", "outside"
     return "other", None
 
 
@@ -350,11 +362,17 @@ def _mention_problem(prompt, project_dir, cwd, settings):
     return None
 
 
-def on_prompt(data, settings, project_dir):
+def on_prompt(data, settings, project_dir, judge_fn=None):
     mode, st = mode_of(project_dir, settings)
-    if mode == "raw":
-        return _block(MSG["changed"] if st == "changed" else MSG["raw_prompt"])
     prompt = data.get("prompt")
+    if mode == "raw":
+        if st == "outside":
+            if not isinstance(prompt, str):
+                return _block(MSG["e20"])
+            if _DIODE_CMD.match(prompt):
+                return ALLOW
+            return _block(MSG["outside_room"])
+        return _block(MSG["changed"] if st == "changed" else MSG["raw_prompt"])
     if not isinstance(prompt, str):
         return _block(MSG["e20"])
     if mode == "room":
@@ -369,6 +387,8 @@ def on_prompt(data, settings, project_dir):
         if _DIODE_CMD.match(prompt) and mode == "other":        # 인자가 없는 정확한 명령만 (인자는 Claude 에게 붙어 간다)
             return ALLOW
         return _block(MSG["e20"])
+    if mode == "room" and settings.llm is None and not (settings.policy and settings.policy.word_keys):
+        return _block(MSG["e20"])
     res = scan.check_text(prompt, settings.policy, PROMPT_CHECKS)
     if not res.get("ok"):
         return _block(scan.format_line(res) + MSG["hint"])
@@ -380,6 +400,13 @@ def on_prompt(data, settings, project_dir):
         n = guide_hits(project_dir, settings.user_dir, settings.policy)
         if n:
             return _block(MSG["guide"] % n)
+    if settings.llm is not None and not _DIODE_CMD.match(prompt):
+        verdict = (judge_fn or judge.judge)(prompt, settings.llm, timeout=PROMPT_LLM_TIMEOUT_SEC, kind="prompt")
+        d7_res = judge.as_result(verdict)
+        if not d7_res.get("ok"):
+            return _block(scan.format_line(d7_res) + MSG["hint"])
+        if not isinstance(verdict, dict) or verdict.get("reason") != "none":
+            return _block(scan.format_line(judge.as_result(None)) + MSG["hint"])
     return ALLOW
 
 
@@ -866,6 +893,8 @@ def on_session(data, settings, project_dir):
     mode, st = mode_of(project_dir, settings)
     if st == "changed":
         return 0, json.dumps({"systemMessage": MSG["changed"]}, ensure_ascii=False), ""
+    if st == "outside":
+        return 0, json.dumps({"systemMessage": MSG["outside_room"]}, ensure_ascii=False), ""
     if mode == "raw":
         return 0, json.dumps({"systemMessage": MSG["raw_prompt"]}, ensure_ascii=False), ""
     if settings.state == "unset":

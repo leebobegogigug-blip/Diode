@@ -568,16 +568,17 @@ class TestDocs(unittest.TestCase):
         for sentence in setup_mod.REFUSE_TEXT.values():                      # 방 거절 여섯
             self.assertIn(sentence, text)
         self.assertEqual(sorted(setup_mod.REFUSE_TEXT), ["git", "guide", "nonempty", "path", "plugin", "raw"])
-        for key in ("unset", "e20", "changed", "raw_prompt", "auto", "switch"):
+        for key in ("unset", "e20", "changed", "raw_prompt", "outside_room", "auto", "switch"):
             self.assertIn(hook_mod.MSG[key], text, key)
         self.assertIn(hook_mod.MSG["guide"].replace("%d", "<개수>"), text)
-        for phrase in ("사전이 비어 있음 — 보내기를 막습니다", "원자료 폴더 목록이 비어 있음 — 보내기를 막습니다",
+        for phrase in ("0개 (방 밖 전체 차단)",
                        "사내 LLM 판정 (D7) 설정이 없음 — 보내기를 막습니다", "훅 자체 시험", "방이 ok 가 아님",
                        "설정을 읽지 못해 창을 열지 않았습니다", "사전 · 설정을 읽지 못함", "python 명령 (훅 · 허브가 부름)",
                        "방이 이미 있는데 설정이 바뀌었습니다 (changed) — 덮어쓰지 않습니다. 지우고 다시 만들거나 되돌리세요",
                        "방을 만들었습니다 (표지 · 방 설정 · outbox · inbox · work)", "방이 이미 있고 ok 입니다",
-                       "정책 (사전 · 원자료 폴더) 이 비어 있는데 정책 창을 띄울 수 없습니다 (E-07) - 화면이 없거나 이 파이썬에 tkinter 가 없습니다",
-                       "정책 (사전 · 원자료 폴더) 이 비어 있어 정책 창을 엽니다 — 창에서 직접 입력하고 [저장] 하세요",
+                       "사내 LLM 설정 (06 llm) 이 비어 있는데 정책 창을 띄울 수 없습니다 (E-07) - 화면이 없거나 이 파이썬에 tkinter 가 없습니다",
+                       "정책은 정책 창에서만 바뀌므로 화면이 있는 PC 에서 /diode:dict 를 여세요",
+                       "사내 LLM 설정 (06 llm) 이 비어 있어 정책 창을 엽니다 — 창에서 06 llm 을 입력하고 [저장] 하세요 (01 사전 · 02 원자료 폴더는 비워 두어도 됩니다)",
                        "단어는 이 대화로 보내지 않습니다 (입력하면 곧바로 Claude 로 나갑니다)",
                        "저장한 뒤 /diode:setup 을 다시 실행하면 방을 만들고 점검합니다",
                        "일꾼 명령 문제:", "일꾼 명령에 문제가 있음", "일 넘기기는 E-01",
@@ -588,6 +589,9 @@ class TestDocs(unittest.TestCase):
                        "없음 (/diode:room)", "changed (방 설정이 바뀜 — 막힘)"):      # 앞의 "방 " 은 코드가 서식으로 붙인다
             self.assertIn(phrase, text, phrase)
             self.assertTrue(phrase in setup_src, phrase)
+        counts_line = "사전 %d개 (선택) · 원자료 폴더 %s · 안쪽 도구 이름 %d개 (+ 기본 opencode)"
+        self.assertTrue(counts_line in setup_src)
+        self.assertIn("사전 <n>개 (선택) · 원자료 폴더 0개 (방 밖 전체 차단) · 안쪽 도구 이름 <k>개 (+ 기본 opencode)", text)
         self.assertIn("방 없음 (/diode:room)", text)
         self.assertIn("방 changed (방 설정이 바뀜 — 막힘)", text)
         guide_line = "안내 파일 (사용자 범위 · 이 폴더와 위 폴더의 CLAUDE.md · AGENTS.md) 에 사전 단어가 %d개 있음 — Claude 가 모든 요청에 읽어 갑니다"

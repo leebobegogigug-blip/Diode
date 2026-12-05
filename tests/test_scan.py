@@ -147,13 +147,74 @@ class NoWordsInOutput(unittest.TestCase):
 
 
 class FailClosed(unittest.TestCase):
-    """AL-03: 사전이 빔 · 정규식이 깨짐 · 예외 -> E-20."""
+    """AL-03: 정규식이 깨짐 · 잘못된 사전 · 예외 -> E-20."""
 
     def test_empty_dictionary(self):
-        self.assertIsNone(scan.make_policy(words=[]))
-        self.assertIsNone(scan.make_policy(words=["a", "-", " "]))        # 두 글자 미만만
+        p_empty = scan.make_policy(words=[])
+        self.assertIsNotNone(p_empty)
+        self.assertEqual(p_empty.word_keys, [])
+        p_short = scan.make_policy(words=["a", "-", " "])        # 두 글자 미만만
+        self.assertIsNotNone(p_short)
+        self.assertEqual(p_short.word_keys, [])
         self.assertEqual(scan.check_brief({"format": 1}, None), scan.e20())
         self.assertEqual(scan.check_text("글", None), scan.e20())
+
+    def test_empty_and_missing_dictionary_allowed_while_corrupt_fails(self):
+        p = scan.make_policy(words=[])
+        self.assertIsNotNone(p)
+        self.assertEqual(p.word_keys, [])
+        self.assertEqual(scan.check_text("평범한 문장", p, ("D2", "D3")), {"ok": True, "hits": []})
+        self.assertFalse(scan.check_text("D:\\secret\\a.csv", p, ("D2", "D3"))["ok"])
+        with tempfile.TemporaryDirectory() as home:
+            with self.assertRaises(ValueError):
+                scan.policy_from_home(home)
+            with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}}, f)
+            p_home = scan.policy_from_home(home)
+            self.assertEqual(p_home.word_keys, [])
+            with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "policy": {"raw_dirs": []}}, f)
+            with self.assertRaises(ValueError):
+                scan.policy_from_home(home)
+            self.assertEqual(scan.policy_from_home(home, require_rule=False).word_keys, [])
+            with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "llm": "bad"}, f)
+            with self.assertRaises(ValueError):
+                scan.policy_from_home(home, require_rule=False)
+            with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}}, f)
+            with open(os.path.join(home, "dictionary.json"), "w", encoding="utf-8") as f:
+                f.write('{"format": 9, "words": []}')
+            with self.assertRaises(ValueError):
+                scan.policy_from_home(home)
+            with self.assertRaises(ValueError):
+                scan.policy_from_home(home, require_rule=False)
+
+    def test_valid_llm_and_policy_from_home_llm_validation(self):
+        self.assertIsNone(scan.valid_llm(None))
+        for incomplete in ({}, {"base_url": "http://127.0.0.1:9/v1"}, {"model": "m"}, {"base_url": "   ", "model": "m"}):
+            self.assertIsNone(scan.valid_llm(incomplete), incomplete)
+        ok_llm = {"base_url": "http://127.0.0.1:9/v1", "model": "m"}
+        self.assertEqual(scan.valid_llm(ok_llm), ok_llm)
+        for bad in ("bad", {"base_url": 123, "model": "m"}, {"base_url": "ftp://x/v1", "model": "m"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m\n"}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                scan.valid_llm(bad)
+        with tempfile.TemporaryDirectory() as home:
+            for incomplete in ({}, {"base_url": "http://127.0.0.1:9/v1"}):
+                with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                    json.dump({"format": 1, "policy": {"raw_dirs": []}, "llm": incomplete}, f)
+                with self.assertRaises(ValueError):
+                    scan.policy_from_home(home)
+                self.assertEqual(scan.policy_from_home(home, require_rule=False).word_keys, [])
+            for bad in ({"base_url": "ftp://x/v1", "model": "m"},
+                        {"base_url": "http://127.0.0.1:9/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                        {"base_url": "http://127.0.0.1:9/v1", "model": "m\n"}):
+                with open(os.path.join(home, "config.json"), "w", encoding="utf-8") as f:
+                    json.dump({"format": 1, "policy": {"raw_dirs": []}, "llm": bad}, f)
+                with self.assertRaises(ValueError, msg=repr(bad)):
+                    scan.policy_from_home(home, require_rule=False)
 
     def test_bad_user_pattern(self):
         self.assertIsNone(scan.make_policy(words=["KITWORDALPHA"], patterns=["("]))
@@ -432,6 +493,17 @@ class ScanCommand(unittest.TestCase):
     def test_empty_dictionary_blocks(self):
         self._write("dictionary.json", {"format": 1, "words": []})
         self.assertEqual(scan.main_scan(self.home, b"x")[0], 2)
+
+    def test_missing_and_empty_dictionary_allowed_when_llm_configured(self):
+        self._write("config.json", {"format": 1, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}})
+        code, out, line = scan.main_scan(self.home, "평범한 글".encode("utf-8"))
+        self.assertEqual((code, json.loads(out), line), (0, {"ok": True, "hits": []}, "DIODE V>Vth 통과"))
+        code, out, _ = scan.main_scan(self.home, "D:\\secret\\a.csv".encode("utf-8"))
+        self.assertEqual(code, 2)
+        self.assertEqual([h["check"] for h in json.loads(out)["hits"]], ["D3"])
+        self._write("dictionary.json", {"format": 1, "words": []})
+        self.assertEqual(scan.main_scan(self.home, "평범한 글".encode("utf-8"))[0], 0)
+        self.assertEqual(scan.main_scan(self.home, "D:\\secret\\a.csv".encode("utf-8"))[0], 2)
 
     def test_newer_format_blocks(self):
         self._write("dictionary.json", {"format": 2, "words": ["KITWORDALPHA"]})

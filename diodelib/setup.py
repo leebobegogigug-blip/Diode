@@ -56,7 +56,7 @@ def guide_hits_here(home, cwd=None, env=None):
 
 
 def hook_selftest(plugin_root=None):
-    """`diode.py hook prompt` 를 임시 폴더에서 하위 프로세스로 한 번 돌려 본다 — 평범한 말은 통과 (종료 0 · 출력 없음)."""
+    """`diode.py hook prompt` 를 임시 폴더에서 하위 프로세스로 한 번 돌려 본다 — 인자 없는 `/diode:status` 는 통과 (종료 0 · 출력 없음)."""
     import json
     import tempfile
     root = plugin_root or room.PLUGIN_ROOT
@@ -64,7 +64,7 @@ def hook_selftest(plugin_root=None):
         with tempfile.TemporaryDirectory(prefix="diode-selftest-") as d:
             env = dict(os.environ)
             env["CLAUDE_PROJECT_DIR"] = d
-            data = json.dumps({"prompt": "평범한 질문", "cwd": d, "permission_mode": "default"}).encode("utf-8")
+            data = json.dumps({"prompt": "/diode:status", "cwd": d, "permission_mode": "default"}).encode("utf-8")
             p = subprocess.run([sys.executable, os.path.join(root, "diode.py"), "hook", "prompt"], input=data,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=30)
         return p.returncode == 0 and not p.stdout.strip()
@@ -104,7 +104,8 @@ def check(home, plugin_root=None, python_probe=None):
         lines.append("사전 · 설정을 읽지 못함 (%s)" % c["error"])
         fails.append("설정")
     else:
-        lines.append("사전 %d개 · 원자료 폴더 %d개 · 안쪽 도구 이름 %d개 (+ 기본 opencode)" % (c["dictionary"], c["raw_dirs"], c["inner_tools"]))
+        raw_label = ("%d개" % c["raw_dirs"]) if c["raw_dirs"] else "0개 (방 밖 전체 차단)"
+        lines.append("사전 %d개 (선택) · 원자료 폴더 %s · 안쪽 도구 이름 %d개 (+ 기본 opencode)" % (c["dictionary"], raw_label, c["inner_tools"]))
         lines.append("일꾼 명령 %s · 사내 LLM 판정 (D7) %s" % ("설정함" if c["worker"] else "없음 (일 넘기기는 E-01)",
                                                               "설정함" if c["llm"] else "없음 (보내기는 막힘)"))
         lines.append("실데이터 %s" % ("허용됨 (사내 자체 검증 뒤에만)" if c["real_data"] else "꺼짐 (기본)"))
@@ -123,10 +124,6 @@ def check(home, plugin_root=None, python_probe=None):
         risky = risky_word_count(home)
         if risky:
             lines.append("사전 짧은 단어 %d개 (오탐 위험)" % risky)
-        if not c["dictionary"]:
-            confirms.append("사전이 비어 있음 — 보내기를 막습니다")
-        if not c["raw_dirs"]:
-            confirms.append("원자료 폴더 목록이 비어 있음 — 보내기를 막습니다")
         if not c["llm"]:
             confirms.append("사내 LLM 판정 (D7) 설정이 없음 — 보내기를 막습니다")
         if c["dictionary"]:
@@ -189,14 +186,14 @@ def run_setup(home, plugin_root=None, path=None, launch=None):
     os.makedirs(home, exist_ok=True)
     out = []
     ready, missing = config.ready(home)
-    if not ready and missing and missing[0] not in ("words_empty", "raw_empty"):
+    if not ready and missing and missing[0] not in ("llm_empty",):
         lines, code = check(home, plugin_root)
         note = "설정을 읽지 못해 창을 열지 않았습니다 (%s)" % missing[0]
         if lines and lines[-1].startswith("결과:"):          # 마지막 줄은 늘 결과 (S-03)
             return lines[:-1] + [note] + lines[-1:], max(code, 1)
         return lines + [note], max(code, 1)
     if not ready:
-        out.append("정책 (사전 · 원자료 폴더) 이 비어 있어 정책 창을 엽니다 — 창에서 직접 입력하고 [저장] 하세요")
+        out.append("사내 LLM 설정 (06 llm) 이 비어 있어 정책 창을 엽니다 — 창에서 06 llm 을 입력하고 [저장] 하세요 (01 사전 · 02 원자료 폴더는 비워 두어도 됩니다)")
         out.append("단어는 이 대화로 보내지 않습니다 (입력하면 곧바로 Claude 로 나갑니다)")
         opened = True
         if launch is not None:
@@ -210,7 +207,7 @@ def run_setup(home, plugin_root=None, path=None, launch=None):
         if opened:
             out.append("저장한 뒤 /diode:setup 을 다시 실행하면 방을 만들고 점검합니다")
         else:
-            out[:] = ["정책 (사전 · 원자료 폴더) 이 비어 있는데 정책 창을 띄울 수 없습니다 (E-07) - 화면이 없거나 이 파이썬에 tkinter 가 없습니다",
+            out[:] = ["사내 LLM 설정 (06 llm) 이 비어 있는데 정책 창을 띄울 수 없습니다 (E-07) - 화면이 없거나 이 파이썬에 tkinter 가 없습니다",
                       "정책은 정책 창에서만 바뀌므로 화면이 있는 PC 에서 /diode:dict 를 여세요"]
         lines, code = check(home, plugin_root)
         return out + lines, (code if code else 3)

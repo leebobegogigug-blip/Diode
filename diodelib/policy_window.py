@@ -13,7 +13,7 @@ Claude 로 나가므로 단어는 이 창에서만 입력하고, 창을 연 명�
   {"saved": false, "error": "E-20", "code": "newer"}                          종료 코드 1  설정이 더 새 format 이라 열지 않음
   {"saved": false, "error": "E-20"}                                           종료 코드 1  그 밖의 예외 (설정을 읽지 못함 포함)
   counts 의 칸: dictionary · raw_dirs · inner_tools · lib_allow · patterns (개수) · web_search · real_data · derived_level · worker ·
-  llm · room_path (참거짓). 경고 코드: short · raw_missing · words_empty · raw_empty.
+  llm · room_path (참거짓). 경고 코드: short · raw_missing · llm_empty.
 
 구조 - 논리와 화면을 나눈다 (confirm.py 와 같다).
   to_text / to_value  칸마다 글 <-> 값 바꾸기 (한 곳에 둔다). 화면을 모른다.
@@ -110,8 +110,7 @@ TEXT_RISKY = ("짧은 단어 %d개 - 평범한 말이 막힐 수 있습니다 (�
 WARN_TEXT = {
     "short": "두 글자 미만인 사전 항목은 쓰이지 않아 뺐습니다",
     "raw_missing": "지금 없는 원자료 폴더가 있습니다 (그대로 저장했습니다)",
-    "words_empty": "사전이 비어 있습니다 - 이대로면 보내기를 막습니다",
-    "raw_empty": "원자료 폴더 목록이 비어 있습니다 - 이대로면 보내기를 막습니다",
+    "llm_empty": "06 llm 이 비어 있습니다 - 사내 LLM 설정이 없으면 보내기를 막습니다",
 }
 # 오류 영역 코드 -> 한국어 한 줄. 틀린 값은 쓰지 않는다 (AL-11).
 ERROR_TEXT = {
@@ -1205,7 +1204,8 @@ class TkView(object):
         w["canvas"], w["body"], w["vbar"] = canvas, inner, vbar
 
         # 01 사전
-        zone = self._zone(inner, "01 DICT", "사전", "사내 단어를 한 줄에 하나씩 적습니다. # 로 시작하는 줄도 단어입니다 "
+        zone = self._zone(inner, "01 DICT", "사전", "선택 입력 (비우면 06 llm 이 민감 정보를 대신 가립니다). "
+                          "사내 단어를 한 줄에 하나씩 적습니다. # 로 시작하는 줄도 단어입니다 "
                           "(주석이 아닙니다). 두 글자 미만은 쓰이지 않고, 같은 단어는 하나로 합칩니다.", key="words")
         self._text_box(zone, 2, "words", 9)
 
@@ -1214,8 +1214,8 @@ class TkView(object):
             w["pick_dir"] = self._button(bar, "폴더 고르기", self._on_pick)
             w["pick_dir"].pack(side="right")
             self._style(w["pick_dir"], True)
-        zone = self._zone(inner, "02 RAW", "원자료 폴더", "원자료가 있는 폴더의 전체 경로를 한 줄에 하나씩 적습니다. "
-                          "목록이 비면 보내기를 막습니다.", key="raw_dirs", extra=pick)
+        zone = self._zone(inner, "02 RAW", "원자료 폴더", "선택 입력 (비우면 방 밖의 모든 폴더를 원자료로 보고 막습니다). "
+                          "원자료가 있는 폴더의 전체 경로를 한 줄에 하나씩 적습니다.", key="raw_dirs", extra=pick)
         self._text_box(zone, 2, "raw_dirs", 4)
 
         # 03 안쪽 도구
@@ -1252,7 +1252,7 @@ class TkView(object):
         self._entry(zone, 6, "monthly_budget_usd")
         self._sub(zone, 7, "방 자리 (전체 경로 · 비우면 기본)")
         self._entry(zone, 8, "room_path")
-        self._sub(zone, 9, "llm 설정 (JSON 객체 · 키 · 헤더 값은 {file:경로} 로만 · 경로의 \\ 는 \\\\ 로 · 이미 저장된 값은 가려서 보이고 그대로 둡니다 · "
+        self._sub(zone, 9, "llm 설정 (필수 · 보내기와 자동 가명화에 씁니다 · JSON 객체 · 키 · 헤더 값은 {file:경로} 로만 · 경로의 \\ 는 \\\\ 로 · 이미 저장된 값은 가려서 보이고 그대로 둡니다 · "
                    "비우면 지금 설정을 그대로 둡니다)")
         self._text_box(zone, 10, "llm", 5)
         self._toggle(zone, 11, "derived_level", "파생 표본 (L2) 을 허용합니다 (실데이터를 허용한 뒤 · 위 확인 글이 있어야 켜집니다)",

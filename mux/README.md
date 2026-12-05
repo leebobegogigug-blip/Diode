@@ -69,6 +69,7 @@ TE Carbon Dark 계측기 규격(`#0f0e12` Carbon · `#000000` Ink Black · `#f6f
   - `127.0.0.1` 전용 바인딩 + 256-bit 일회용 토큰(`HttpOnly; SameSite=Strict` 쿠키) + `Host`/`Origin` 검증.
   - 실행 시 256-bit 무작위 비밀번호를 생성해 `opencode` 서버와 `DiodeBridge`에만 전달하고, Claude 패인 환경에서는 항상 제거합니다(`M-A`). 비밀번호 없이 열린 `opencode` 서버가 감지되면 Claude 자동 실행을 막습니다(`GT-6`).
   - Diode hook이 `%LOCALAPPDATA%\diode-mux\runtime.json` 읽기(`M-B`)와 루프백 `opencode`/`mux` 포트 접근(`M-C`)을 차단합니다.
+  - **Zero-Config LLM-First 모드:** `06 llm`(사내 LLM)만 필수 설정이며 `01 사전` · `02 원자료 폴더`는 선택 입력입니다. `raw_dirs`가 비어 있으면 방(`D:\claude\room`) 밖의 모든 폴더를 기본 차단(인자 없는 `/diode:*` 명령만 통과)하고, 방 안 프롬프트(`D7`)와 `/diode:speak` 가명화를 사내 LLM이 실시간 담당합니다.
 
 ## 사용법
 
