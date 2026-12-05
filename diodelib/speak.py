@@ -8,7 +8,7 @@
 보여 준다. 사내 말을 대화에 직접 치지 않으므로 슬래시 명령은 단어를 묻지도 받지도 않고 창을 열어 줄 뿐이다.
 
 흐름 (사람이 하는 일 - 건너뛰는 길이 없다)
-  쓰기 -> [봉인] (사전 단어를 긴 것부터 토큰으로 - seal.seal_speech - 바꾼 글을 D2 · D3 · D4 · D6 으로 다시 본다)
+  쓰기 -> [봉인] (사전 단어와 사내 LLM 민감 구절을 토큰으로 - seal.seal_speech · judge.extract_spans - 바꾼 글을 D2 · D3 · D4 · D6 · D7 으로 다시 본다)
   -> 사람이 봉인한 글을 본다 -> [복사] (클립보드에 넣고 되읽어 같을 때만 성공) -> Claude 에 붙여 넣는다
   -> Claude 의 답을 붙여 넣고 [되돌려 보기] (U1 - U4 를 거쳐 아는 토큰만 진짜 말로 - 창 안에서만 보인다)
 
@@ -16,7 +16,7 @@
   {"closed": true, "expired": false, "seals": 2, "copies": 1, "unseals": 1}          종료 코드 0  닫았다 (시간이 다 되어 닫혔어도 0)
   {"closed": false, "error": "E-07"}                                                 종료 코드 1  창을 못 띄움 (화면 · tkinter 없음)
   {"closed": false, "error": "E-20"}                                                 종료 코드 1  그 밖의 예외
-  {"closed": false, "error": "E-20", "code": "words_empty" | "broken" | "newer"}     종료 코드 3  검사 불능 - 사전 · 설정을 못 읽거나 사전이 빔
+  {"closed": false, "error": "E-20", "code": "llm_empty" | "broken" | "newer"}       종료 코드 3  검사 불능 - 설정을 못 읽거나 사전 · llm 이 모두 빔
                                                                                       (창을 열지 않는다 - 봉인할 수 없는 창은 거짓말이다)
   종료 코드 2 는 사용법 오류 (diode.py 가 낸다).
 
@@ -47,9 +47,10 @@ import subprocess
 import threading
 import time
 
-from . import config, confirm, scan
+from . import config, confirm, judge, scan
 from . import unseal as unseal_checks
 from .seal import PseudonymTable, seal_speech
+from .textnorm import dict_key
 
 # ---------------------------------------------------------------- 상수
 
@@ -87,7 +88,7 @@ TEXT_HIDDEN = "‼ 보이지 않는 글자 %d개 - 봉인한 글에 [U+XXXX] 로
 TEXT_SEALED_TOO_LONG = "봉인한 글이 너무 깁니다 (64 KiB 이하) - 나눠서 봉인하세요 (E-04)"
 TEXT_HOME = "‼ 테스트용 데이터 폴더 (DIODE_HOME) 라 복사하지 않습니다 (E-20)"
 TEXT_E20 = "검사 중 오류로 봉인하지 못했습니다 (E-20)"
-TEXT_UNAVAILABLE = "사전 · 설정을 읽지 못했거나 사전이 비어 있어 쓸 수 없습니다 (E-20) - /diode:setup"
+TEXT_UNAVAILABLE = "사전 · 설정을 읽지 못했거나 사전 · 사내 LLM 설정이 모두 비어 있어 쓸 수 없습니다 (E-20) - /diode:setup"
 TEXT_STALE = "쓴 글이 바뀌었습니다 - 다시 [봉인] 하세요"
 TEXT_STALE_LINE = "봉인한 뒤 글이 바뀌었습니다"
 TEXT_NOT_SEALED = "아직 봉인하지 않았습니다"
@@ -160,6 +161,49 @@ def _utf8_len(text):
         return None
 
 
+def _mask_spans(text, spans, table):
+    """사내 LLM 이 뽑은 원문 구절을 긴 것부터 토큰으로 바꾼다. 기존 PH_XXXX 토큰과 겹치는 자리는 건드리지 않는다."""
+    picked = []
+    seen = set()
+    for s in spans:
+        if not isinstance(s, str) or s in seen:
+            continue
+        seen.add(s)
+        if s not in text or len(dict_key(s)) < 2:
+            continue
+        if "PH_" in s.upper() or scan.TOKEN_RE.search(s):
+            continue
+        picked.append(s)
+    picked.sort(key=lambda s: (-len(s), text.find(s), s))
+    out = text
+    for s in picked:
+        if s not in out:
+            continue
+        protected = [(m.start(), m.end()) for m in scan.TOKEN_RE.finditer(out)]
+        parts = []
+        pos = 0
+        tok = None
+        step = len(s)
+        while pos <= len(out) - step:
+            idx = out.find(s, pos)
+            if idx < 0:
+                break
+            end = idx + step
+            if any(idx < pe and end > ps for ps, pe in protected):
+                parts.append(out[pos:idx + 1])
+                pos = idx + 1
+                continue
+            if tok is None:
+                tok = table.token_for(s, "word")
+            parts.append(out[pos:idx])
+            parts.append(tok)
+            pos = end
+        if tok is not None:
+            parts.append(out[pos:])
+            out = "".join(parts)
+    return out
+
+
 # ---------------------------------------------------------------- 창의 논리 (화면을 모른다)
 
 class SpeakSession(object):
@@ -171,16 +215,19 @@ class SpeakSession(object):
     clock 은 시각 (초) 을 주는 함수 - 기본은 time.monotonic. home_is_default 가 거짓이면 (DIODE_HOME) 복사를 막는다 (AL-12).
     """
 
-    def __init__(self, home, home_is_default=True, clipboard_put=None, clipboard_get=None, clock=None):
+    def __init__(self, home, home_is_default=True, clipboard_put=None, clipboard_get=None, clock=None, extract_fn=None, judge_fn=None):
         self._put = clipboard_put
         self._get = clipboard_get
         self._clock = clock or time.monotonic
         self._home_ok = bool(home_is_default)
+        self._extract_fn = extract_fn
+        self._judge_fn = judge_fn
         self._table = PseudonymTable()
         self._policy = None
         self._words = ()
+        self._llm = None
         self._state = "ready"
-        self.code = ""                      # unavailable 일 때 까닭 코드: words_empty · broken · newer
+        self.code = ""                      # unavailable 일 때 까닭 코드: llm_empty · broken · newer
         self._input = ""
         self._answer = ""
         self._sealed = None                 # 마지막 [봉인] 의 결과 (Sealed)
@@ -208,15 +255,19 @@ class SpeakSession(object):
         raise TypeError("말 봉인 창의 상태는 복사하지 않는다")
 
     def _load(self, home):
-        """데이터 폴더의 사전 · 정책을 한 번 읽는다. 못 읽거나 사전이 비면 unavailable (E-20)."""
+        """데이터 폴더의 사전 · 설정을 한 번 읽는다. 못 읽거나 사전 · llm 이 모두 비면 unavailable (E-20)."""
         try:
             words = config.read_words(home)
         except config.ConfigError as e:
             return self._fail("newer" if e.code == "newer" else "broken")
         except Exception:
             return self._fail("broken")
-        if not words:
-            return self._fail("words_empty")
+        try:
+            llm = scan.valid_llm(judge.load_llm(home))
+        except Exception:
+            return self._fail("broken")
+        if not words and llm is None:
+            return self._fail("llm_empty")
         try:
             policy = scan.policy_from_home(home)
             if scan.Policy(words=words).word_keys != policy.word_keys:       # 두 번 읽는 사이에 사전이 바뀌었다 - 믿지 않는다
@@ -225,6 +276,7 @@ class SpeakSession(object):
             return self._fail("broken")
         self._policy = policy
         self._words = tuple(words)
+        self._llm = llm
 
     def _fail(self, code):
         self._state = "unavailable"
@@ -282,6 +334,7 @@ class SpeakSession(object):
         self._table = PseudonymTable()
         self._policy = None
         self._words = ()
+        self._llm = None
         self._input = self._answer = ""
         self._sealed = self._sealed_source = None
         self._state = state
@@ -322,7 +375,7 @@ class SpeakSession(object):
         return Sealed(None, None, "", False, False, reason, 0)
 
     def seal(self):
-        """쓴 글을 봉인한다 - 사전 단어를 토큰으로 바꾸고 D2 · D3 · D4 · D6 으로 다시 본다 -> Sealed.
+        """쓴 글을 봉인한다 - 사전 단어와 사내 LLM 민감 구절을 토큰으로 바꾸고 D2 · D3 · D4 · D6 · D7 으로 다시 본다 -> Sealed.
 
         copyable 은 검사를 통과하고 · 보이지 않는 글자 없고 · 한도 안이고 · 데이터 폴더가 기본 자리일 때만 참이다.
         돌려주는 글은 창에만 보이고, 사람이 [복사] 할 때만 밖으로 간다 (D8). 걸린 검사는 번호 · 줄 · 개수로만 알린다.
@@ -342,6 +395,37 @@ class SpeakSession(object):
         out, check = res.get("text"), res.get("check")
         if not isinstance(out, str) or not isinstance(check, dict):
             return self._sealed_refused("e20", TEXT_E20)
+        if self._llm is not None:
+            out_bytes = _utf8_len(out)
+            if out_bytes is not None and out_bytes <= judge.MAX_CHUNK_BYTES:
+                try:
+                    ext = (self._extract_fn or judge.extract_spans)(out, self._llm, max_bytes=judge.MAX_CHUNK_BYTES)
+                except Exception:
+                    return self._sealed_refused("e20", TEXT_E20)
+                if not isinstance(ext, dict) or ext.get("ok") is not True:
+                    return self._sealed_refused("e20", TEXT_E20)
+                spans = ext.get("spans")
+                if not isinstance(spans, list) or len(spans) > judge.MAX_SPANS or not all(isinstance(x, str) for x in spans):
+                    return self._sealed_refused("e20", TEXT_E20)
+                try:
+                    out = _mask_spans(out, spans, self._table)
+                    pol = self._policy.derive(tokens=self._table.tokens(), extra_words=self._table.reals())
+                except Exception:
+                    return self._sealed_refused("e20", TEXT_E20)
+                check = scan.check_text(out, pol, ("D2", "D3", "D4", "D6"))
+                if not isinstance(check, dict):
+                    return self._sealed_refused("e20", TEXT_E20)
+            out_bytes = _utf8_len(out)
+            if check.get("ok") is True and out_bytes is not None and out_bytes <= judge.MAX_CHUNK_BYTES:
+                try:
+                    verdict = (self._judge_fn or judge.judge)(out, self._llm, kind="prompt", max_bytes=judge.MAX_CHUNK_BYTES)
+                except Exception:
+                    return self._sealed_refused("e20", TEXT_E20)
+                d7 = judge.as_result(verdict)
+                if not d7.get("ok"):
+                    check = d7
+                elif not isinstance(verdict, dict) or verdict.get("reason") != "none":
+                    check = judge.as_result(None)
         self.seals += 1
         ok = check.get("ok") is True
         hidden = sum(1 for ch in out if confirm.is_hidden_char(ch))
@@ -1007,7 +1091,7 @@ def main_speak(home, home_is_default=True):
 TEXT_NO_WINDOW = ("말 봉인 창을 띄울 수 없습니다 (E-07) - 화면이 없거나 이 파이썬에 tkinter 가 없습니다. "
                   "사내 말은 이 창에서만 쓰므로 화면이 있는 PC 에서 여세요")
 TEXT_NOT_READY = {
-    "words_empty": "말 봉인을 쓸 수 없습니다 (E-20) - 사전이 비어 있습니다. /diode:dict 로 사전을 채운 뒤 다시 여세요",
+    "llm_empty": "말 봉인을 쓸 수 없습니다 (E-20) - 사전과 사내 LLM 설정 (06 llm) 이 모두 비어 있습니다. /diode:dict 로 채운 뒤 다시 여세요",
     "newer": "말 봉인을 쓸 수 없습니다 (E-20) - 사전 · 설정이 더 새 형식입니다. Diode 를 올린 뒤 다시 여세요",
     "broken": "말 봉인을 쓸 수 없습니다 (E-20) - 사전 · 설정을 읽지 못했습니다. /diode:setup 으로 점검하세요",
 }

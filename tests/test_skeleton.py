@@ -423,15 +423,57 @@ class TestDocs(unittest.TestCase):
         for target in ("docs/PLAN.md", "docs/SPEC.md", "docs/BLUEPRINT.md", "RULES.md"):
             self.assertIn(target, text)
         self.assertEqual(len(re.findall(r"테스트\s*\d+", text)), 1)       # 검사기가 비교하는 수는 사양 줄의 하나뿐
-        # 그림: 가리키는 파일이 있고 · 대체 글이 있고 · 너무 무겁지 않다 (README 가 느려지지 않게 2 MiB 이하)
+        # 그림: 배너 1장은 docs/img/diode-banner.png 고정, 나머지 다크 카본 도식 · 실화면 캡처는 mux/docs/img/ 하위 로컬 파일만
         imgs = re.findall(r'<img\s[^>]*src="([^"]+)"[^>]*alt="([^"]+)"', text)
-        self.assertEqual(len(imgs), 1)
-        src, alt = imgs[0]
-        self.assertTrue(os.path.isfile(os.path.join(ROOT, src)), src)
-        self.assertLess(os.path.getsize(os.path.join(ROOT, src)), 2 * 1024 * 1024)
-        self.assertGreater(len(alt), 10)
-        self.assertNotIn("http", src)                                       # 바깥 주소로 가져오지 않는다 (W-03)
+        self.assertGreaterEqual(len(imgs), 2)
+        self.assertEqual([src for src, _ in imgs].count("docs/img/diode-banner.png"), 1)
+        for src, alt in imgs:
+            self.assertNotIn("http", src)                                   # 바깥 주소로 가져오지 않는다 (W-03)
+            if src != "docs/img/diode-banner.png":
+                self.assertTrue(src.startswith("mux/docs/img/"), src)
+            full = os.path.join(ROOT, *src.split("/"))
+            self.assertTrue(os.path.isfile(full), src)
+            self.assertLess(os.path.getsize(full), 2 * 1024 * 1024)         # README 가 느려지지 않게 2 MiB 이하
+            self.assertGreater(len(alt), 10)
         self.assertRegex(text, r"공식 (그림|이미지)\S*\s*아(니|닙)")          # 제품 그림 고지
+
+    def test_mux_readme_and_dark_svg_assets(self):
+        """mux/README.md 와 mux/docs/img/ 다크 카본 도식 · 캡처 자산이 W-03 · W-10 · W-12 규격을 지킨다."""
+        mux_readme = read("mux/README.md")
+        self.assertEqual(broken_links("mux/README.md"), [])
+        wide = {"\u2713", "\u26a0", "\u2605"}
+        for ch in mux_readme:
+            self.assertFalse(0x1F000 <= ord(ch) <= 0x1FAFF or ch in wide, "mux/README.md: U+%04X" % ord(ch))
+        mux_imgs = re.findall(r'<img\s[^>]*src="([^"]+)"[^>]*alt="([^"]+)"', mux_readme)
+        self.assertGreaterEqual(len(mux_imgs), 6)
+        for src, alt in mux_imgs:
+            self.assertNotIn("http", src)
+            full = os.path.normpath(os.path.join(ROOT, "mux", *src.split("/")))
+            self.assertTrue(os.path.isfile(full), src)
+            self.assertLess(os.path.getsize(full), 2 * 1024 * 1024)
+            self.assertGreater(len(alt), 10)
+
+        mux_img_dir = os.path.join(ROOT, "mux", "docs", "img")
+        expected_assets = {
+            "architecture-flow.svg",
+            "layout-workspace.svg",
+            "ui-workspace-forward.png",
+            "ui-workspace-confirm.png",
+            "ui-workspace-blocked.png",
+            "ui-overview.png",
+            "ui-mobile-375.png",
+        }
+        actual_assets = set(os.listdir(mux_img_dir))
+        self.assertTrue(expected_assets.issubset(actual_assets), sorted(expected_assets - actual_assets))
+
+        for svg_name in sorted(f for f in actual_assets if f.endswith(".svg")):
+            svg_text = read("mux/docs/img/" + svg_name)
+            for url in re.findall(r"https?://[^\s\"'<>]+", svg_text, re.I):
+                self.assertEqual(url, "http://www.w3.org/2000/svg", "%s external url: %s" % (svg_name, url))
+            for hex_color in re.findall(r"#([0-9a-fA-F]{6})\b", svg_text):
+                r, g, b = int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16)
+                self.assertFalse(r > 120 and g < r * 0.45 and b < r * 0.45, "%s red hex #%s" % (svg_name, hex_color))
+            self.assertNotRegex(svg_text, r'\b(?:rx|ry)\s*=\s*"(?!0(?:"|px"))[^"]+"')
 
     def test_w10_exception_names_the_one_banner(self):
         rules = read("RULES.md")
@@ -526,16 +568,17 @@ class TestDocs(unittest.TestCase):
         for sentence in setup_mod.REFUSE_TEXT.values():                      # 방 거절 여섯
             self.assertIn(sentence, text)
         self.assertEqual(sorted(setup_mod.REFUSE_TEXT), ["git", "guide", "nonempty", "path", "plugin", "raw"])
-        for key in ("unset", "e20", "changed", "raw_prompt", "auto", "switch"):
+        for key in ("unset", "e20", "changed", "raw_prompt", "outside_room", "auto", "switch"):
             self.assertIn(hook_mod.MSG[key], text, key)
         self.assertIn(hook_mod.MSG["guide"].replace("%d", "<개수>"), text)
-        for phrase in ("사전이 비어 있음 — 보내기를 막습니다", "원자료 폴더 목록이 비어 있음 — 보내기를 막습니다",
+        for phrase in ("0개 (방 밖 전체 차단)",
                        "사내 LLM 판정 (D7) 설정이 없음 — 보내기를 막습니다", "훅 자체 시험", "방이 ok 가 아님",
                        "설정을 읽지 못해 창을 열지 않았습니다", "사전 · 설정을 읽지 못함", "python 명령 (훅 · 허브가 부름)",
                        "방이 이미 있는데 설정이 바뀌었습니다 (changed) — 덮어쓰지 않습니다. 지우고 다시 만들거나 되돌리세요",
                        "방을 만들었습니다 (표지 · 방 설정 · outbox · inbox · work)", "방이 이미 있고 ok 입니다",
-                       "정책 (사전 · 원자료 폴더) 이 비어 있는데 정책 창을 띄울 수 없습니다 (E-07) - 화면이 없거나 이 파이썬에 tkinter 가 없습니다",
-                       "정책 (사전 · 원자료 폴더) 이 비어 있어 정책 창을 엽니다 — 창에서 직접 입력하고 [저장] 하세요",
+                       "사내 LLM 설정 (06 llm) 이 비어 있는데 정책 창을 띄울 수 없습니다 (E-07) - 화면이 없거나 이 파이썬에 tkinter 가 없습니다",
+                       "정책은 정책 창에서만 바뀌므로 화면이 있는 PC 에서 /diode:dict 를 여세요",
+                       "사내 LLM 설정 (06 llm) 이 비어 있어 정책 창을 엽니다 — 창에서 06 llm 을 입력하고 [저장] 하세요 (01 사전 · 02 원자료 폴더는 비워 두어도 됩니다)",
                        "단어는 이 대화로 보내지 않습니다 (입력하면 곧바로 Claude 로 나갑니다)",
                        "저장한 뒤 /diode:setup 을 다시 실행하면 방을 만들고 점검합니다",
                        "일꾼 명령 문제:", "일꾼 명령에 문제가 있음", "일 넘기기는 E-01",
@@ -546,6 +589,9 @@ class TestDocs(unittest.TestCase):
                        "없음 (/diode:room)", "changed (방 설정이 바뀜 — 막힘)"):      # 앞의 "방 " 은 코드가 서식으로 붙인다
             self.assertIn(phrase, text, phrase)
             self.assertTrue(phrase in setup_src, phrase)
+        counts_line = "사전 %d개 (선택) · 원자료 폴더 %s · 안쪽 도구 이름 %d개 (+ 기본 opencode)"
+        self.assertTrue(counts_line in setup_src)
+        self.assertIn("사전 <n>개 (선택) · 원자료 폴더 0개 (방 밖 전체 차단) · 안쪽 도구 이름 <k>개 (+ 기본 opencode)", text)
         self.assertIn("방 없음 (/diode:room)", text)
         self.assertIn("방 changed (방 설정이 바뀜 — 막힘)", text)
         guide_line = "안내 파일 (사용자 범위 · 이 폴더와 위 폴더의 CLAUDE.md · AGENTS.md) 에 사전 단어가 %d개 있음 — Claude 가 모든 요청에 읽어 갑니다"

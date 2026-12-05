@@ -26,7 +26,7 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from diodelib import confirm, scan, speak  # noqa: E402
+from diodelib import confirm, judge, scan, speak  # noqa: E402
 from diodelib.textnorm import dict_key  # noqa: E402
 
 SPEAK_PY = os.path.join(ROOT, "diodelib", "speak.py")
@@ -157,13 +157,16 @@ class TestOpen(Base):
         def cfg(text):
             with open(os.path.join(self.home, "config.json"), "w") as f:
                 f.write(text)
-        cases = [("words_empty", lambda: os.remove(os.path.join(self.home, "dictionary.json"))),
-                 ("words_empty", lambda: write_dictionary(self.home, [])),
+        cases = [("llm_empty", lambda: os.remove(os.path.join(self.home, "dictionary.json"))),
+                 ("llm_empty", lambda: write_dictionary(self.home, [])),
+                 ("llm_empty", lambda: (write_dictionary(self.home, []), cfg('{"format": 1, "llm": {"base_url": "", "model": ""}}'))),
                  ("broken", lambda: open(os.path.join(self.home, "dictionary.json"), "w").write("{")),
                  ("newer", lambda: open(os.path.join(self.home, "dictionary.json"), "w").write('{"format": 2, "words": ["a"]}')),
                  ("broken", lambda: write_dictionary(self.home, ["a"])),
                  ("broken", lambda: cfg("{")),
-                 ("broken", lambda: cfg('{"format": 2}'))]
+                 ("broken", lambda: cfg('{"format": 2}')),
+                 ("broken", lambda: cfg('{"format": 1, "llm": "bad"}')),
+                 ("broken", lambda: cfg('{"format": 1, "llm": {"base_url": "ftp://example.com/v1", "model": "m"}}'))]
         for code, setup in cases:
             write_dictionary(self.home)
             if os.path.exists(os.path.join(self.home, "config.json")):
@@ -182,7 +185,14 @@ class TestOpen(Base):
 
     def test_missing_data_folder_is_unavailable(self):
         shutil.rmtree(self.home)
-        self.assertEqual(self.session().code, "words_empty")
+        self.assertEqual(self.session().code, "llm_empty")
+
+    def test_llm_only_without_dictionary_is_ready(self):
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        with open(os.path.join(self.home, "config.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "llm": {"base_url": "http://127.0.0.1:1/v1", "model": "m"}}, f)
+        s = self.session()
+        self.assertEqual((s.state, s.code), ("ready", ""))
 
     def test_opening_writes_nothing(self):
         before = listing(self.tmp)
@@ -282,6 +292,155 @@ class TestSeal(Base):
         self.assertIn("E-20", s.snapshot().message)
         self.assertFalse(s.copy())
         self.assertEqual(self.clip.calls, [])
+
+    def _write_llm_only(self, words=None):
+        dict_path = os.path.join(self.home, "dictionary.json")
+        if words is None:
+            if os.path.exists(dict_path):
+                os.remove(dict_path)
+        else:
+            write_dictionary(self.home, words)
+        with open(os.path.join(self.home, "config.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "llm": {"base_url": "http://127.0.0.1:1/v1", "model": "kit-model"}}, f)
+
+    def test_llm_only_speak_masks_spans_ignores_hallucinations_and_unseals(self):
+        self._write_llm_only(words=None)
+        ext_calls, judge_calls = [], []
+
+        def extract_fn(text, llm, **kw):
+            ext_calls.append((text, llm["model"], kw))
+            return {"ok": True, "spans": ["가람소재", "없는단어", "a", "가", "PH_K7Q2", "ph_k7q2", "PH_"]}
+
+        def judge_fn(text, llm, **kw):
+            judge_calls.append((text, llm["model"], kw))
+            return {"check": "D7", "verdict": "pass", "reason": "none"}
+
+        s, r = self.sealed("가람소재 공정 확인", extract_fn=extract_fn, judge_fn=judge_fn)
+        self.assertEqual((s.state, r.ok, r.copyable, r.reason, s.tokens), ("ready", True, True, None, 1))
+        tok = TOKEN.findall(r.text)[0]
+        self.assertEqual(r.text, "%s 공정 확인" % tok)
+        self.assertEqual(ext_calls, [("가람소재 공정 확인", "kit-model", {"max_bytes": judge.MAX_CHUNK_BYTES})])
+        self.assertEqual(judge_calls, [("%s 공정 확인" % tok, "kit-model", {"kind": "prompt", "max_bytes": judge.MAX_CHUNK_BYTES})])
+        self.assertTrue(s.copy())
+        self.assertEqual(self.clip.calls, [r.text])
+        s.set_answer("확인 결과 %s 정상" % tok)
+        u = s.unseal()
+        self.assertTrue(u.ok)
+        self.assertEqual(u.text, "확인 결과 가람소재 정상")
+        s.set_answer("가람소재 직접 유출")
+        u2 = s.unseal()
+        self.assertEqual((u2.ok, u2.stop, u2.reason), (False, True, "u2"))
+
+    def test_llm_span_filtering_preserves_existing_ph_tokens_and_sorts_longest(self):
+        self._write_llm_only(words=["가람소재"])
+        fixed = iter(["PH_W8N4", "PH_M3X9", "PH_N5P2"])
+        with mock.patch("diodelib.seal.PseudonymTable._new_token", side_effect=lambda: next(fixed)):
+            def extract_fn(text, llm, **kw):
+                self.assertIn("PH_W8N4", text)
+                return {"ok": True, "spans": ["W8N4", "H_W8", "PH_W8N4", "코드", "비밀코드"]}
+
+            def judge_fn(text, llm, **kw):
+                return {"check": "D7", "verdict": "pass", "reason": "none"}
+
+            s, r = self.sealed("가람소재 비밀코드", extract_fn=extract_fn, judge_fn=judge_fn)
+            self.assertTrue(r.ok and r.copyable, r.line)
+            self.assertEqual(r.text, "PH_W8N4 PH_M3X9")
+            self.assertEqual(s.tokens, 2)
+            tbl = speak.PseudonymTable()
+            self.assertEqual(speak._mask_spans("PH_W8N4 와 W8N4", ["W8N4"], tbl), "PH_W8N4 와 PH_N5P2")
+
+    def test_llm_span_overlapping_unknown_ph_token_is_not_corrupted(self):
+        self._write_llm_only(words=[])
+        s = self.session(
+            extract_fn=lambda text, llm, **kw: {"ok": True, "spans": ["ZZZZ", "PH_ZZZZ"]},
+            judge_fn=lambda text, llm, **kw: {"check": "D7", "verdict": "pass", "reason": "none"},
+        )
+        s.set_input("앞 PH_ZZZZ 뒤")
+        r = s.seal()
+        self.assertEqual((r.ok, r.copyable, r.reason, s.tokens), (False, False, "check", 0))
+        self.assertEqual(r.text, "앞 PH_ZZZZ 뒤")
+        self.assertIn("D6 x1 @L1", r.line)
+
+    def test_extract_fn_failure_and_d7_block_disable_copy(self):
+        self._write_llm_only(words=[])
+        for bad_ext in ({"ok": False, "reason": "timeout"}, {"ok": False, "reason": "error"}, {"ok": True, "spans": "bad"}):
+            s = self.session(extract_fn=lambda *a, **k: bad_ext)
+            s.set_input("테스트 문장")
+            r = s.seal()
+            self.assertEqual((r.ok, r.copyable, r.reason, r.text), (False, False, "e20", None), bad_ext)
+            self.assertFalse(s.copy())
+        for bad_verdict in (
+            {"check": "D7", "verdict": "block", "reason": "name"},
+            {"check": "D7", "verdict": "block", "reason": "timeout"},
+            {"check": "D7", "verdict": "pass", "reason": "other"},
+            None,
+        ):
+            s = self.session(
+                extract_fn=lambda *a, **k: {"ok": True, "spans": []},
+                judge_fn=lambda *a, **k: bad_verdict,
+            )
+            s.set_input("테스트 문장")
+            r = s.seal()
+            self.assertEqual((r.ok, r.copyable, r.reason), (False, False, "check"), bad_verdict)
+            self.assertIn("D7 x1 @*", r.line)
+            self.assertFalse(s.copy())
+        judge_calls = []
+        s = self.session(
+            extract_fn=lambda *a, **k: {"ok": True, "spans": []},
+            judge_fn=lambda *a, **k: (judge_calls.append(a), {"check": "D7", "verdict": "pass", "reason": "none"})[1],
+        )
+        s.set_input("온도 350")
+        r = s.seal()
+        self.assertEqual((r.ok, r.copyable, r.reason, judge_calls), (False, False, "check", []))
+        self.assertIn("D4 x1 @L1", r.line)
+
+    def test_llm_seal_handles_over_8kib_up_to_64kib_via_real_judge(self):
+        import http.server
+        import threading
+
+        seen_lens = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode("utf-8"))
+                content = body["messages"][0]["content"]
+                seen_lens.append(len(content.encode("utf-8")))
+                if "가명화 추출기" in content:
+                    ans = '{"spans": ["가람소재"]}'
+                else:
+                    ans = '{"verdict": "pass", "reason": "none"}'
+                raw = json.dumps({"choices": [{"message": {"content": ans}}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            os.remove(os.path.join(self.home, "dictionary.json"))
+            with open(os.path.join(self.home, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "llm": {"base_url": "http://127.0.0.1:%d/v1" % srv.server_address[1], "model": "kit"}}, f)
+            text = "가람소재 " + ("가나다라 " * 3000)
+            self.assertGreater(len(text.encode("utf-8")), 16 * 1024)
+            self.assertLessEqual(len(text.encode("utf-8")), 64 * 1024)
+            s, r = self.sealed(text)
+            self.assertTrue(r.ok and r.copyable, (r.reason, r.line))
+            self.assertEqual(len(seen_lens), 2)
+            self.assertTrue(all(n > 16 * 1024 for n in seen_lens))
+            max_text = "가 " * (32 * 1024 // 2)
+            self.assertEqual(len(max_text.encode("utf-8")), 64 * 1024)
+            _, r_max = self.sealed(max_text)
+            self.assertTrue(r_max.ok and r_max.copyable, (r_max.reason, r_max.line))
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 # ─────────────────────────────────────────────────────────────── 복사
@@ -542,7 +701,7 @@ class TestMain(Base):
     def test_unavailable_does_not_open_the_window(self):
         write_dictionary(self.home, [])
         view = FakeView()
-        self.assertEqual(self.run_main(view), (3, '{"closed": false, "error": "E-20", "code": "words_empty"}'))
+        self.assertEqual(self.run_main(view), (3, '{"closed": false, "error": "E-20", "code": "llm_empty"}'))
         self.assertFalse(view.ran)
 
     def test_not_the_default_folder_blocks_copying_in_the_window(self):
@@ -589,7 +748,7 @@ class TestDetached(Base):
                 self.assertEqual(speak.open_detached(self.home, "p", "d.py"), (1, "", speak.TEXT_NO_WINDOW))
             write_dictionary(self.home, [])
             with mock.patch.object(speak, "can_open", return_value=True):
-                self.assertEqual(speak.open_detached(self.home, "p", "d.py"), (3, "", speak.TEXT_NOT_READY["words_empty"]))
+                self.assertEqual(speak.open_detached(self.home, "p", "d.py"), (3, "", speak.TEXT_NOT_READY["llm_empty"]))
             launch.assert_not_called()
 
     def test_a_failed_launch_is_reported_and_a_good_one_says_nothing_of_words(self):
@@ -770,7 +929,7 @@ class TestNoWayAround(unittest.TestCase):
         self.assertEqual(list(inspect.signature(speak.launch_detached).parameters), ["python", "diode_py"])
         self.assertEqual(list(inspect.signature(speak.open_detached).parameters), ["home", "python", "diode_py"])
         self.assertEqual(list(inspect.signature(speak.SpeakSession).parameters),
-                         ["home", "home_is_default", "clipboard_put", "clipboard_get", "clock"])
+                         ["home", "home_is_default", "clipboard_put", "clipboard_get", "clock", "extract_fn", "judge_fn"])
         self.assertEqual(list(inspect.signature(speak.TkView).parameters), ["tk_module", "clock"])
 
     def test_the_only_environment_read_is_the_display_check(self):

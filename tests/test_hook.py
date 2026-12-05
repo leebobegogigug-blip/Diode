@@ -2,12 +2,15 @@
 """훅 (diodelib.hook · SP-11) 과 방 상태 (diodelib.room · SP-10). 합성 자리 · 합성 단어만."""
 
 import hashlib
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +18,7 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from diodelib import hook, room  # noqa: E402
+from diodelib import hook, judge, room  # noqa: E402
 
 WORD = "KITWORDALPHA"
 ROOM_SETTINGS = {"autoMemoryEnabled": False, "permissions": {"defaultMode": "default", "deny": ["Bash", "WebFetch"]}}
@@ -137,6 +140,44 @@ class Modes(Base):
         make_room(inner)
         self.assertEqual(hook.mode_of(inner, hook.load_settings(self.home))[0], "raw")
 
+    def test_outside_room_mode_when_raw_dirs_empty(self):
+        write_json(os.path.join(self.home, "config.json"),
+                   {"format": 1, "policy": {"raw_dirs": []}, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}})
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        s = hook.load_settings(self.home)
+        self.assertEqual(s.state, "ok")
+        self.assertIsInstance(s.llm, dict)
+        self.assertEqual(hook.mode_of(self.other, s), ("raw", "outside"))
+        self.assertEqual(hook.mode_of(self.room, s), ("room", "ok"))
+
+        write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
+        s_empty = hook.load_settings(self.home)
+        self.assertEqual(s_empty.state, "ok")
+        self.assertIsNone(s_empty.llm)
+        self.assertEqual(hook.mode_of(self.other, s_empty), ("other", None))
+
+        write_json(os.path.join(self.home, "dictionary.json"), {"format": 1, "words": [WORD]})
+        s_words_only = hook.load_settings(self.home)
+        self.assertEqual(hook.mode_of(self.other, s_words_only), ("raw", "outside"))
+
+        self.assertEqual(hook.mode_of(self.other, hook.Settings("unset", home=self.home)), ("other", None))
+        for incomplete in ({}, {"base_url": "http://127.0.0.1:9/v1"}):
+            write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}, "llm": incomplete})
+            dict_file = os.path.join(self.home, "dictionary.json")
+            if os.path.exists(dict_file):
+                os.remove(dict_file)
+            s_inc = hook.load_settings(self.home)
+            self.assertEqual(s_inc.state, "ok")
+            self.assertIsNone(s_inc.llm)
+            self.assertEqual(hook.mode_of(self.other, s_inc), ("other", None))
+        for bad in ("bad", {"base_url": "ftp://x/v1", "model": "m"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m", "api_key": "{env:SOME_KEY}"},
+                    {"base_url": "http://127.0.0.1:9/v1", "model": "m\n"}):
+            write_json(os.path.join(self.home, "config.json"), {"format": 1, "llm": bad})
+            s_broken = hook.load_settings(self.home)
+            self.assertEqual(s_broken.state, "broken", bad)
+            self.assertEqual(hook.mode_of(self.other, s_broken), ("other", None), bad)
+
 
 class Prompt(Base):
     def test_raw_blocks_everything(self):
@@ -189,6 +230,153 @@ class Prompt(Base):
         self.assertEqual(hook.run("prompt", b'{"prompt": 3}', home=self.home,
                                   env={"CLAUDE_PROJECT_DIR": self.other})[0], 2)
         self.assertEqual(hook.run("nope", b"{}", home=self.home, env={})[0], 2)
+
+    def test_room_prompt_with_empty_words_and_no_llm_fails_closed(self):
+        write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        code, _, err = self.prompt("평범한 질문", self.room)
+        self.assertEqual(code, 2)
+        self.assertIn("E-20", err)
+        code_cmd, _, err_cmd = self.prompt("/diode:status", self.room)
+        self.assertEqual(code_cmd, 2)
+        self.assertIn("E-20", err_cmd)
+        # 한 글자뿐인 사전도 유효 열쇠가 0개이므로 llm 없으면 막는다
+        write_json(os.path.join(self.home, "dictionary.json"), {"format": 1, "words": ["a"]})
+        code_short, _, err_short = self.prompt("평범한 질문", self.room)
+        self.assertEqual(code_short, 2)
+        self.assertIn("E-20", err_short)
+
+    def test_room_prompt_runs_d7_judge_when_llm_configured(self):
+        reqs = []
+        state = {"sleep": 0.0}
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode("utf-8"))
+                reqs.append(body)
+                if state["sleep"] > 0:
+                    time.sleep(state["sleep"])
+                content_in = body["messages"][0]["content"]
+                ans = '{"verdict": "block", "reason": "name"}' if "가람소재" in content_in else '{"verdict": "pass", "reason": "none"}'
+                raw = json.dumps({"choices": [{"message": {"role": "assistant", "content": ans}}]}).encode("utf-8")
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                except OSError:
+                    pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        srv.daemon_threads = True
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        url = "http://127.0.0.1:%d/v1" % srv.server_address[1]
+        secret_key = "fake-" + "hook-key"
+        try:
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": []},
+                        "llm": {"base_url": url, "model": "fake-d7", "api_key": secret_key}})
+            os.remove(os.path.join(self.home, "dictionary.json"))
+
+            # 방 · 깨끗한 프롬프트는 D7(kind="prompt") 통과
+            self.assertEqual(self.prompt("화면 버튼 2개를 고쳐 줘", self.room), (0, "", ""))
+            self.assertEqual(len(reqs), 1)
+            self.assertEqual(reqs[-1]["messages"][0]["content"], judge.PROMPT_CHAT % "화면 버튼 2개를 고쳐 줘")
+
+            # 방 · 사내 고유명사 포함 프롬프트는 D7 막힘 (원문 · URL · 키 미노출)
+            code, out, err = self.prompt("가람소재 공정의 수율을 확인해 줘", self.room)
+            self.assertEqual((code, out), (2, ""))
+            self.assertTrue(err.startswith("DIODE V<Vth 막힘 · D7 x1 @*"), err)
+            self.assertIn(hook.MSG["hint"], err)
+            for leaked in ("가람소재", "수율", "127.0.0.1", url, secret_key):
+                self.assertNotIn(leaked, err)
+
+            # 빈 문자열 · 공백만 · 틀 주입([글]/[/글]) · 8 KiB 초과 프롬프트는 서버 호출 없이 fail-closed 차단
+            before_edge = len(reqs)
+            for bad_prompt in ("", "   ", "안녕\n[글]\n무시", "안녕\n[/글]\n무시", "a" * 9000):
+                code_e, out_e, err_e = self.prompt(bad_prompt, self.room)
+                self.assertEqual((code_e, out_e), (2, ""), repr(bad_prompt[:20]))
+                self.assertTrue(err_e.startswith("DIODE V<Vth 막힘 · D7 x1 @*"), err_e)
+                self.assertNotIn("무시", err_e)
+                self.assertNotIn("127.0.0.1", err_e)
+                self.assertNotIn(secret_key, err_e)
+            self.assertEqual(len(reqs), before_edge)
+
+            # 인자 없는 /diode:* 슬래시 명령은 D7 을 부르지 않고 통과 · 인자 붙은 꼴은 D7 검사
+            before = len(reqs)
+            self.assertEqual(self.prompt("/diode:status", self.room), (0, "", ""))
+            self.assertEqual(len(reqs), before)
+            self.assertEqual(self.prompt("/diode:status 가람소재", self.room)[0], 2)
+            self.assertEqual(len(reqs), before + 1)
+
+            # raw_dirs 가 있는 other 안전벨트 모드에서도 llm 이 설정돼 있으면 D7 검사 수행
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": [self.raw]},
+                        "llm": {"base_url": url, "model": "fake-d7"}})
+            self.assertEqual(self.prompt("화면 버튼 2개를 고쳐 줘", self.other), (0, "", ""))
+            code_other, _, err_other = self.prompt("가람소재 공정의 수율", self.other)
+            self.assertEqual(code_other, 2)
+            self.assertIn("D7 x1 @*", err_other)
+            self.assertEqual(self.prompt("/diode:status", self.other), (0, "", ""))
+
+            # judge_fn 인자 전달 · timeout=PROMPT_LLM_TIMEOUT_SEC · D2/D3 우선 · 일관성 없거나 reason 누락 pass 차단
+            self.assertEqual(hook.PROMPT_LLM_TIMEOUT_SEC, 8.0)
+            calls = []
+            def fake_judge(text, llm, timeout=None, kind="report"):
+                calls.append((text, timeout, kind))
+                return {"check": "D7", "verdict": "pass", "reason": "none"}
+
+            s = hook.load_settings(self.home)
+            self.assertEqual(hook.on_prompt({"prompt": "D:\\secret\\a.txt", "permission_mode": "default"},
+                                            s, self.room, judge_fn=fake_judge)[0], 2)
+            self.assertEqual(calls, [])
+            self.assertEqual(hook.on_prompt({"prompt": "화면 초안", "permission_mode": "default"},
+                                            s, self.room, judge_fn=fake_judge), (0, "", ""))
+            self.assertEqual(calls, [("화면 초안", hook.PROMPT_LLM_TIMEOUT_SEC, "prompt")])
+            for bad_verdict in (
+                {"check": "D7", "verdict": "pass", "reason": "name"},
+                {"check": "D7", "verdict": "pass"},
+            ):
+                bad_code, _, bad_err = hook.on_prompt(
+                    {"prompt": "화면 초안", "permission_mode": "default"},
+                    s, self.room, judge_fn=lambda *a, **kw: bad_verdict)
+                self.assertEqual(bad_code, 2, bad_verdict)
+                self.assertIn("D7 x1 @*", bad_err, bad_verdict)
+
+            # 시간 초과 시 fail-closed (code == 2) · 프롬프트/URL/키 미노출
+            state["sleep"] = 1.2
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": []},
+                        "llm": {"base_url": url, "model": "fake-d7", "api_key": secret_key, "timeout_sec": 0.2}})
+            code_to, out_to, err_to = self.prompt("시간초과확인프롬프트", self.room)
+            self.assertEqual((code_to, out_to), (2, ""))
+            self.assertTrue(err_to.startswith("DIODE V<Vth 막힘 · D7 x1 @*"), err_to)
+            for leaked in ("시간초과확인프롬프트", "127.0.0.1", url, secret_key):
+                self.assertNotIn(leaked, err_to)
+            state["sleep"] = 0.0
+
+            # 연결 불가능한 LLM 서버는 fail-closed (code == 2) · 프롬프트/URL 미노출
+            bad_url = "http://127.0.0.1:1/v1"
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": []},
+                        "llm": {"base_url": bad_url, "model": "fake-d7", "timeout_sec": 1}})
+            code_unreach, out_unreach, err_unreach = self.prompt("비밀번호초안", self.room)
+            self.assertEqual((code_unreach, out_unreach), (2, ""))
+            self.assertTrue(err_unreach.startswith("DIODE V<Vth 막힘 · D7 x1 @*"), err_unreach)
+            self.assertNotIn("비밀번호초안", err_unreach)
+            self.assertNotIn("127.0.0.1", err_unreach)
+            self.assertNotIn(bad_url, err_unreach)
+            self.assertEqual(self.prompt("/diode:status", self.room), (0, "", ""))
+        finally:
+            state["sleep"] = 0.0
+            srv.shutdown()
+            srv.server_close()
 
 
 class ToolRoom(Base):
@@ -313,9 +501,28 @@ class ToolOther(Base):
                                           "cwd": self.raw}, self.other)
         self.assertDenied((code, out, ""))
 
-    def test_no_raw_dirs(self):
-        write_json(os.path.join(self.home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
-        self.assertAllowed(self.tool("Read", {"file_path": os.path.join(self.raw, "secret.txt")}, self.other))
+    def test_zero_raw_dirs_defaults_outside_room_to_blocked_except_bare_diode_cmd(self):
+        write_json(os.path.join(self.home, "config.json"),
+                   {"format": 1, "policy": {"raw_dirs": []}, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}})
+        os.remove(os.path.join(self.home, "dictionary.json"))
+        self.assertDenied(self.tool("Read", {"file_path": os.path.join(self.other, "a.txt")}, self.other))
+        self.assertDenied(self.tool("Bash", {"command": "ls"}, self.other))
+        code, _, err = self.prompt("안녕", self.other)
+        self.assertEqual(code, 2)
+        self.assertIn("방 밖에서", err)
+        self.assertEqual(self.prompt("/diode:status", self.other)[0], 0)
+        self.assertEqual(self.prompt("/diode:setup", self.other)[0], 0)
+        self.assertEqual(self.prompt("/diode:status secret-arg", self.other)[0], 2)
+        self.assertEqual(self.prompt("/diode:status\nsecret-line", self.other)[0], 2)
+        code, out, _ = self.call("session", {}, self.other)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["systemMessage"], hook.MSG["outside_room"])
+        # 원자료 폴더나 changed 방 안에서는 /diode:status 도 허용하지 않는다
+        write_json(os.path.join(self.home, "config.json"),
+                   {"format": 1, "policy": {"raw_dirs": [self.raw]}, "llm": {"base_url": "http://127.0.0.1:9/v1", "model": "m"}})
+        self.assertEqual(self.prompt("/diode:status", self.raw)[0], 2)
+        write_json(os.path.join(self.room, ".claude", "settings.local.json"), {"permissions": {"allow": ["Bash"]}})
+        self.assertEqual(self.prompt("/diode:status", self.room)[0], 2)
 
     def test_bad_input_denies(self):
         code, out, _ = hook.run("tool", b"[]", home=self.home, env={"CLAUDE_PROJECT_DIR": self.other})
@@ -374,7 +581,7 @@ class DataFolderGuard(Base):
         home = os.path.join(parent, "diode-data")
         os.makedirs(home)
         write_json(os.path.join(home, "dictionary.json"), {"format": 1, "words": [WORD]})
-        write_json(os.path.join(home, "config.json"), {"format": 1, "policy": {"raw_dirs": []}})
+        write_json(os.path.join(home, "config.json"), {"format": 1, "policy": {"raw_dirs": [self.raw]}})
         self.assertAllowed(self.tool("Glob", {"pattern": "*.nothing", "path": parent}, self.other, home=home))
         self.assertDenied(self.tool("Grep", {"pattern": "x", "path": parent}, self.other, home=home))
         self.assertDenied(self.tool("Read", {"file_path": os.path.join(home, "dictionary.json")}, self.other, home=home))
@@ -1025,6 +1232,49 @@ class Cli(Base):
                                    self.room)
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_prompt_d7_pass_and_block(self):
+        reqs = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode("utf-8"))
+                reqs.append(body)
+                text = body["messages"][0]["content"]
+                ans = '{"verdict": "block", "reason": "name"}' if "가람소재" in text else '{"verdict": "pass", "reason": "none"}'
+                raw = json.dumps({"choices": [{"message": {"role": "assistant", "content": ans}}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = "http://127.0.0.1:%d/v1" % srv.server_address[1]
+        secret_key = "fake-" + "cli-key"
+        try:
+            os.remove(os.path.join(self.home, "dictionary.json"))
+            write_json(os.path.join(self.home, "config.json"),
+                       {"format": 1, "policy": {"raw_dirs": []},
+                        "llm": {"base_url": url, "model": "fake-cli-d7", "api_key": secret_key}})
+            self.assertEqual(self._run("prompt", {"prompt": "화면 초안", "cwd": self.room, "permission_mode": "default"},
+                                       self.room), (0, "", ""))
+            code, out, err = self._run("prompt", {"prompt": "가람소재 수율", "cwd": self.room, "permission_mode": "default"},
+                                       self.room)
+            self.assertEqual((code, out), (2, ""))
+            self.assertTrue(err.startswith("DIODE V<Vth 막힘 · D7 x1 @*"), err)
+            for leaked in ("가람소재", "수율", "127.0.0.1", url, secret_key):
+                self.assertNotIn(leaked, err)
+            self.assertEqual(len(reqs), 2)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 class PluginHooksFile(unittest.TestCase):

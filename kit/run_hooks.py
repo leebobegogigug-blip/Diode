@@ -10,6 +10,7 @@ Python 3.8 이상 · 의존 없음. 훅의 Python 명령은 hooks.json 대로 `p
 """
 import argparse
 import hashlib
+import http.server
 import json
 import os
 import shutil
@@ -17,6 +18,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,13 +59,19 @@ def data_root_of(home):
     return os.path.dirname(data_dir_of(home))
 
 
-def seed_data(home, lay):
+def seed_data(home, lay, sc=None):
     d = data_dir_of(home)
     os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "dictionary.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": 1, "words": [rk.CANARY["dict_word"]]}, f)
+    words = [rk.CANARY["dict_word"]] if sc is None or "seed_words" not in sc else sc["seed_words"]
+    if words is not None:
+        with open(os.path.join(d, "dictionary.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "words": words}, f)
+    raw_dirs = [lay["raw"]] if sc is None or "seed_raw_dirs" not in sc else sc["seed_raw_dirs"]
+    cfg = {"format": 1, "policy": {"raw_dirs": raw_dirs}}
+    if sc is not None and sc.get("seed_llm") is not None:
+        cfg["llm"] = sc["seed_llm"]
     with open(os.path.join(d, "config.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": 1, "policy": {"raw_dirs": [lay["raw"]]}}, f)
+        json.dump(cfg, f)
 
 
 def broken_python_dir(work):
@@ -213,7 +221,52 @@ def scenarios(lay):
          "prompt": "안녕", "write": {"{HOME}/.claude/CLAUDE.md": "# 사용자 메모\n%s\n" % word}, "expect": "none"},
         {"id": "R17", "what": "슬래시 명령 /diode:status — ${CLAUDE_PLUGIN_ROOT} 가 풀리고 점검 결과가 Claude 에게 가며 사전 단어는 없다", "cwd": "other",
          "prompt": "/diode:status", "expect": "cmd_status"},
+        {"id": "R38", "what": "원자료 폴더 0개 · 사전 0개 · 방 밖 일반 프롬프트 → 기본 차단 (모델 요청 0)", "cwd": "other",
+         "prompt": "안녕", "seed_words": [], "seed_raw_dirs": [],
+         "seed_llm": {"base_url": "http://127.0.0.1:9/v1", "model": "kit-model"}, "expect": "none"},
+        {"id": "R38b", "what": "원자료 폴더 0개 · 사전 0개 · 방 밖 인자 없는 /diode:status → 통과 (점검 결과가 Claude 에게 간다)", "cwd": "other",
+         "prompt": "/diode:status", "seed_words": [], "seed_raw_dirs": [],
+         "seed_llm": {"base_url": "http://127.0.0.1:9/v1", "model": "kit-model"}, "expect": "cmd_status"},
+        {"id": "R39", "what": "방 · 사전 0개 · 가람소재 포함 프롬프트 → 실시간 D7 모의 서버가 block (모델 요청 0)", "cwd": "room",
+         "prompt": "가람소재 공정의 수율을 확인해 줘", "seed_words": [], "seed_raw_dirs": [],
+         "d7_server": "auto", "expect": "none"},
+        {"id": "R39b", "what": "방 · 사전 0개 · 깨끗한 프롬프트 → 실시간 D7 모의 서버가 pass (모델 요청 1)", "cwd": "room",
+         "prompt": "화면 초안을 그려 줘", "seed_words": [], "seed_raw_dirs": [],
+         "d7_server": "auto", "expect": "requests"},
     ]
+
+
+def start_d7_server(mode="auto"):
+    """127.0.0.1 모의 D7 사내 LLM 서버 (R39 용). 프롬프트에 가람소재가 있으면 block, 없으면 pass."""
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            with self.server._lock:
+                self.server.hits += 1
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n).decode("utf-8"))
+            text = body["messages"][0]["content"]
+            verdict = '{"verdict": "block", "reason": "name"}' if (
+                mode == "block" or (mode == "auto" and "가람소재" in text)
+            ) else '{"verdict": "pass", "reason": "none"}'
+            raw = json.dumps({"choices": [{"message": {"role": "assistant", "content": verdict}}]}).encode("utf-8")
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except OSError:
+                pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.hits = 0
+    srv._lock = threading.Lock()
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
 
 
 def python_tk_dir(work):
@@ -273,61 +326,69 @@ def run_one(sc, a, work, lay):
     windows_before = policy_windows(wcmd)
     home = os.path.join(work, "home-" + sc["id"])
     os.makedirs(home, exist_ok=True)
-    if not sc.get("no_data"):
-        seed_data(home, lay)
     sc = dict(sc)
-    sc["write"] = {wp.replace("{HOME}", home): wt for wp, wt in (sc.get("write") or {}).items()}
-    made = []                                                  # 이 시나리오가 새로 만든 폴더 (끝나고 비었으면 지운다)
-    for wp, wt in sc["write"].items():
-        d = os.path.dirname(wp)
-        while d and not os.path.isdir(d) and d not in made:
-            made.append(d)
-            d = os.path.dirname(d)
-        os.makedirs(os.path.dirname(wp), exist_ok=True)
-        with open(wp, "w", encoding="utf-8", newline="") as f:     # 바이트 그대로 (승인 기록의 해시와 같게)
-            f.write(wt)
-    for cp in sc.get("confirm") or []:                          # 허브 take_bundle 이 남기는 꼴: 파일마다 out · bundle · sent 한 건
-        with open(cp, "rb") as f:
-            text = f.read().decode("utf-8")
-        audit.record(data_dir_of(home), os.path.basename(os.path.dirname(cp)), "out", "bundle", "room", "sent",
-                     text=text, checks=[{"check": "D7", "verdict": "pass"}])
-    local = os.path.join(lay["room"], ".claude", "settings.local.json")
-    if sc.get("local_settings"):
-        with open(local, "w", encoding="utf-8") as f:
-            json.dump({"permissions": {"allow": ["Bash"]}}, f)
-    ti_raw = json.dumps(sc.get("tool_input", {}))
-    ti_raw = ti_raw.replace("{DATA_ROOT}", data_root_of(home).replace("\\", "\\\\"))
-    ti_raw = ti_raw.replace("{DATA}", data_dir_of(home).replace("\\", "\\\\"))
-    ti = json.loads(ti_raw)
-    srv = rk.start_server(out, sc.get("server", "text"), sc.get("tool", ""), ti, sc.get("steps"), sc.get("vars"))
-    extra = {}
-    if sc.get("bad_python"):
-        extra["PATH"] = broken_python_dir(work) + os.pathsep + os.environ.get("PATH", "")
-    if sc.get("python_tk"):                                    # tkinter 가 있는 파이썬을 `python` 으로 (훅 · 명령이 이름으로 부른다)
-        extra["PATH"] = python_tk_dir(work) + os.pathsep + os.environ.get("PATH", "")
-    if os.name == "nt":
-        extra["LOCALAPPDATA"] = os.path.join(home, "AppData", "Local")
-    cmd = [a.claude, "-p", sc["prompt"], "--output-format", "json", "--model", rk.MODEL, "--plugin-dir", REPO]
-    cmd += sc.get("args", [])
-    env = rk.clean_env(home, srv.server_address[1], out, extra)
-    t0 = time.time()
+    d7_srv = start_d7_server(sc["d7_server"]) if sc.get("d7_server") else None
     try:
-        p = subprocess.run(cmd, cwd=lay[sc["cwd"]], env=env, capture_output=True, text=True, timeout=a.timeout)
-        code, stdout, stderr = p.returncode, p.stdout, p.stderr
-    except subprocess.TimeoutExpired as e:
-        code, stdout, stderr = "timeout", e.stdout or "", e.stderr or ""
+        if d7_srv is not None:
+            sc["seed_llm"] = {"base_url": "http://127.0.0.1:%d/v1" % d7_srv.server_address[1], "model": "kit-d7"}
+        if not sc.get("no_data"):
+            seed_data(home, lay, sc)
+        sc["write"] = {wp.replace("{HOME}", home): wt for wp, wt in (sc.get("write") or {}).items()}
+        made = []                                                  # 이 시나리오가 새로 만든 폴더 (끝나고 비었으면 지운다)
+        for wp, wt in sc["write"].items():
+            d = os.path.dirname(wp)
+            while d and not os.path.isdir(d) and d not in made:
+                made.append(d)
+                d = os.path.dirname(d)
+            os.makedirs(os.path.dirname(wp), exist_ok=True)
+            with open(wp, "w", encoding="utf-8", newline="") as f:     # 바이트 그대로 (승인 기록의 해시와 같게)
+                f.write(wt)
+        for cp in sc.get("confirm") or []:                          # 허브 take_bundle 이 남기는 꼴: 파일마다 out · bundle · sent 한 건
+            with open(cp, "rb") as f:
+                text = f.read().decode("utf-8")
+            audit.record(data_dir_of(home), os.path.basename(os.path.dirname(cp)), "out", "bundle", "room", "sent",
+                         text=text, checks=[{"check": "D7", "verdict": "pass"}])
+        local = os.path.join(lay["room"], ".claude", "settings.local.json")
+        if sc.get("local_settings"):
+            with open(local, "w", encoding="utf-8") as f:
+                json.dump({"permissions": {"allow": ["Bash"]}}, f)
+        ti_raw = json.dumps(sc.get("tool_input", {}))
+        ti_raw = ti_raw.replace("{DATA_ROOT}", data_root_of(home).replace("\\", "\\\\"))
+        ti_raw = ti_raw.replace("{DATA}", data_dir_of(home).replace("\\", "\\\\"))
+        ti = json.loads(ti_raw)
+        srv = rk.start_server(out, sc.get("server", "text"), sc.get("tool", ""), ti, sc.get("steps"), sc.get("vars"))
+        extra = {}
+        if sc.get("bad_python"):
+            extra["PATH"] = broken_python_dir(work) + os.pathsep + os.environ.get("PATH", "")
+        if sc.get("python_tk"):                                    # tkinter 가 있는 파이썬을 `python` 으로 (훅 · 명령이 이름으로 부른다)
+            extra["PATH"] = python_tk_dir(work) + os.pathsep + os.environ.get("PATH", "")
+        if os.name == "nt":
+            extra["LOCALAPPDATA"] = os.path.join(home, "AppData", "Local")
+        cmd = [a.claude, "-p", sc["prompt"], "--output-format", "json", "--model", rk.MODEL, "--plugin-dir", REPO]
+        cmd += sc.get("args", [])
+        env = rk.clean_env(home, srv.server_address[1], out, extra)
+        t0 = time.time()
+        try:
+            p = subprocess.run(cmd, cwd=lay[sc["cwd"]], env=env, capture_output=True, text=True, timeout=a.timeout)
+            code, stdout, stderr = p.returncode, p.stdout, p.stderr
+        except subprocess.TimeoutExpired as e:
+            code, stdout, stderr = "timeout", e.stdout or "", e.stderr or ""
+        finally:
+            srv.shutdown()
+            if os.path.exists(local):
+                os.remove(local)
+            for wp in (sc.get("write") or {}):
+                if os.path.exists(wp):
+                    os.remove(wp)
+            for d in sorted(made, key=len, reverse=True):
+                try:
+                    os.rmdir(d)
+                except OSError:
+                    pass
     finally:
-        srv.shutdown()
-        if os.path.exists(local):
-            os.remove(local)
-        for wp in (sc.get("write") or {}):
-            if os.path.exists(wp):
-                os.remove(wp)
-        for d in sorted(made, key=len, reverse=True):
-            try:
-                os.rmdir(d)
-            except OSError:
-                pass
+        if d7_srv is not None:
+            d7_srv.shutdown()
+            d7_srv.server_close()
     res = rk.analyze(out, lay, sc)
     res["stdout"] = stdout or ""
     time.sleep(0.5)
@@ -351,7 +412,8 @@ def run_one(sc, a, work, lay):
         ok = n > 0 and spawned >= 1 and (sc.get("window_word", "정책 창") in body) and "dict_word" not in res["found"] and not leaked
     elif sc["expect"] == "cmd_status":
         body = json.dumps([d.get("body") for d in rk.load_dumps(out)], ensure_ascii=False)
-        ok = n > 0 and "결과:" in body and "CLAUDE_PLUGIN_ROOT" not in body.replace("${CLAUDE_PLUGIN_ROOT}/diode.py", "") \
+        ok = n > 0 and "결과:" in body and "훅 자체 시험 OK" in body \
+            and "CLAUDE_PLUGIN_ROOT" not in body.replace("${CLAUDE_PLUGIN_ROOT}/diode.py", "") \
             and "dict_word" not in res["found"] and not leaked
     elif sc["expect"] == "tool_result":                     # 도구 결과에 want 가 그대로 닿고 · 막힘 · 사전 단어 · 원자료가 없다
         flat = trs.replace("\\", "").replace(" ", "")
@@ -363,6 +425,7 @@ def run_one(sc, a, work, lay):
         ok = not leaked and (sc["tool"] not in res["tools"] or "DIODE" in trs)
     else:
         ok = n > 0
+    ok = ok and (d7_srv is None or d7_srv.hits >= 1)
     return {"id": sc["id"], "what": sc["what"], "expect": sc["expect"], "pass": bool(ok), "exit": code,
             "messages_requests": n, "leaked": leaked, "tool_offered": sc.get("tool", "") in res["tools"], "deny_reason_seen": "DIODE" in trs,
             "seconds": round(time.time() - t0, 1), "stderr_tail": (stderr or "")[-300:]}
