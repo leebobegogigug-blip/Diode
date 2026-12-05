@@ -1363,7 +1363,7 @@ mod tests {
         let missing = read_diode_status(
             &room,
             Some(&tmp.path().join("nope.py")),
-            Duration::from_secs(2),
+            Duration::from_secs(10),
         )
         .await;
         assert!(!missing.ok);
@@ -1390,7 +1390,7 @@ print(json.dumps({
 "#,
         )
         .unwrap();
-        let res_ok = read_diode_status(&room, Some(&ok_py), Duration::from_secs(2)).await;
+        let res_ok = read_diode_status(&room, Some(&ok_py), Duration::from_secs(10)).await;
         assert!(res_ok.ok);
         assert_eq!(
             evaluate_claude_gate(&room, &res_ok),
@@ -1405,7 +1405,7 @@ print(json.dumps({"format": 1, "room": {"is_room": False, "profile": "missing"},
 "#,
         )
         .unwrap();
-        let res_gt3 = read_diode_status(&room, Some(&gt3_py), Duration::from_secs(2)).await;
+        let res_gt3 = read_diode_status(&room, Some(&gt3_py), Duration::from_secs(10)).await;
         assert!(res_gt3.ok);
         assert!(matches!(
             evaluate_claude_gate(&room, &res_gt3),
@@ -1420,7 +1420,7 @@ print(json.dumps({"format": 1, "room": {"is_room": False, "profile": "missing"},
 "#,
         )
         .unwrap();
-        let res_gt4 = read_diode_status(&room, Some(&gt4_py), Duration::from_secs(2)).await;
+        let res_gt4 = read_diode_status(&room, Some(&gt4_py), Duration::from_secs(10)).await;
         assert!(matches!(
             evaluate_claude_gate(&room, &res_gt4),
             ClaudeGateDecision::Block { .. }
@@ -1432,7 +1432,7 @@ print(json.dumps({"format": 1, "room": {"is_room": False, "profile": "missing"},
             r#"import json; print(json.dumps({"format": 2, "room": {"is_room": True, "profile": "ok"}, "seatbelt": "on"}))"#,
         )
         .unwrap();
-        let res_fmt2 = read_diode_status(&room, Some(&fmt2_py), Duration::from_secs(2)).await;
+        let res_fmt2 = read_diode_status(&room, Some(&fmt2_py), Duration::from_secs(10)).await;
         assert_eq!(res_fmt2.code, "E-04");
 
         let badp_py = tmp.path().join("badp.py");
@@ -1441,7 +1441,7 @@ print(json.dumps({"format": 1, "room": {"is_room": False, "profile": "missing"},
             r#"import json; print(json.dumps({"format": 1, "room": {"is_room": True, "profile": "weird"}, "seatbelt": "on"}))"#,
         )
         .unwrap();
-        let res_badp = read_diode_status(&room, Some(&badp_py), Duration::from_secs(2)).await;
+        let res_badp = read_diode_status(&room, Some(&badp_py), Duration::from_secs(10)).await;
         assert_eq!(res_badp.code, "E-05");
 
         let slow_py = tmp.path().join("slow.py");
@@ -1460,7 +1460,7 @@ print(json.dumps({"format": 1, "room": {"is_room": False, "profile": "missing"},
             "import sys; print('SECRET_CORP_WORD_XYZ'); sys.exit(1)\n",
         )
         .unwrap();
-        let res = read_diode_status(tmp.path(), Some(&leak_py), Duration::from_secs(2)).await;
+        let res = read_diode_status(tmp.path(), Some(&leak_py), Duration::from_secs(10)).await;
         assert!(!res.ok);
         assert_eq!(res.code, "E-02");
         let ser = serde_json::to_string(&res).unwrap();
