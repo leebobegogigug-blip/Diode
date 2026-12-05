@@ -47,7 +47,7 @@ import subprocess
 import threading
 import time
 
-from . import config, confirm, judge, scan
+from . import config, confirm, judge, scan, sprite
 from . import unseal as unseal_checks
 from .seal import PseudonymTable, seal_speech
 from .textnorm import dict_key
@@ -847,11 +847,13 @@ class TkView(confirm.TkView):
         # 00 - 맨 위 큰 글자
         head = tk.Frame(root, bg=c["carbon"], padx=16, pady=12)
         head.grid(row=0, column=0, sticky="ew")
+        head.columnconfigure(1, weight=1)
         self._chip(head, "SPEAK", c["mist"], c["black"]).grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, 16))
         w["title"] = tk.Label(head, text="말 봉인", font=self._fonts["title"], bg=c["carbon"], fg=c["mist"], anchor="w")
         w["title"].grid(row=0, column=1, sticky="w")
-        w["subtitle"] = self._wide_label(head, TEXT_SUBTITLE, "small", c["carbon"], c["graphite"], side=100)
+        w["subtitle"] = self._wide_label(head, TEXT_SUBTITLE, "small", c["carbon"], c["graphite"], side=180)
         w["subtitle"].grid(row=1, column=1, sticky="w")
+        self._mount_mascot(head)
 
         # 본문 - 왼쪽은 나가는 쪽 (쓰기 -> 봉인 -> 복사) · 오른쪽은 돌아오는 쪽 (답 -> 되돌려 보기)
         zone = tk.Frame(root, bg=c["carbon"], padx=16, pady=8)
@@ -1002,6 +1004,7 @@ class TkView(confirm.TkView):
         w["status"].configure(text=snap.message, fg=c[_STATUS_FG[snap.level]], font=self._fonts["strong" if strong else "small"])
         w["tokens"].configure(text="가명 표 %d개 (메모리에만)" % snap.tokens)
         w["time"].configure(text="손대지 않으면 %s 뒤 닫힘" % _mmss(snap.remaining_s))
+        self._draw_mascot(sprite.speak_pose(snap.check_kind, snap.copy_enabled, snap.level), PALETTE)
 
 
 # ---------------------------------------------------------------- 창 띄우기 (E-07)

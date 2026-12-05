@@ -1645,6 +1645,21 @@ class TestRealWindow(Base):
         self.assertIn("첨부 2개를 금고로 되돌려 넘깁니다 (진짜 값은 이 PC 안에만)", labels)
         self.assertIsNone(self.w["items"])
 
+    def test_mascot_canvas_renders_and_switches_poses(self):
+        self.open()
+        mascot = self.w["mascot"]
+        self.assertEqual(str(mascot.cget("takefocus")), "0")
+        self.assertEqual(self.view._mascot_pose, "hold")
+        self.assertTrue(mascot.find_withtag("diod"))
+        self.wake()
+        self.assertEqual(self.view._mascot_pose, "forward")
+        self.assertTrue(mascot.find_withtag("diod"))
+        self.view.close()
+        self.view = confirm.TkView(self.tk, clock=self.clock)
+        self.open(checks=HIT)
+        self.assertEqual(self.view._mascot_pose, "blocked")
+        self.assertTrue(self.w["mascot"].find_withtag("diod"))
+
 
 @unittest.skipUnless(TK_OK, "DISPLAY 가 없거나 tkinter 로 창을 열 수 없어 실제 창 시험은 건너뜀")
 class TestRealBundleWindow(Base):
