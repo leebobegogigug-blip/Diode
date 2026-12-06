@@ -851,6 +851,47 @@ button, input {
   border-color: var(--color-amber);
 }
 
+.diod-stage {
+  background: var(--color-ink-black);
+  border: 1px solid var(--color-hairline);
+  border-radius: 0;
+  padding: 8px 10px;
+  margin: 2px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.diod-stage.amber {
+  border-color: var(--color-amber);
+}
+.diod-svg {
+  display: block;
+  width: 80px;
+  height: auto;
+  aspect-ratio: 20 / 14;
+  max-width: 100%;
+}
+.diod-cap {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: var(--font-weight-light);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-graphite);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.diod-stage.amber .diod-cap {
+  color: var(--color-amber);
+}
+
 .cnode-title {
   font-size: var(--text-subheading);
   line-height: var(--leading-subheading);

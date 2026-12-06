@@ -32,6 +32,7 @@ const moduleOrder = [
   "src/b64.js",
   "src/mux_tree.js",
   "src/pty_pane.js",
+  "src/diode_sprite.js",
   "src/diode_pane.js",
   "src/overview_pane.js",
   "src/keymap.js",

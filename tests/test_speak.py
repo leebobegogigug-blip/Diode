@@ -1284,6 +1284,20 @@ class TestRealWindow(Base):
         with mock.patch.dict(os.environ, {"DISPLAY": ":987"}):
             self.assertEqual(speak.main_speak(self.home), (1, E07))
 
+    def test_mascot_canvas_renders_and_switches_poses(self):
+        mascot = self.w["mascot"]
+        self.assertEqual(str(mascot.cget("takefocus")), "0")
+        self.assertEqual(self.view._mascot_pose, "armed")
+        self.assertTrue(mascot.find_withtag("diod"))
+        self.type_in("input", "가람소재 의 KitWordAlpha 질문")
+        self.w["seal"].invoke()
+        self.assertEqual(self.view._mascot_pose, "forward")
+        self.assertTrue(mascot.find_withtag("diod"))
+        self.type_in("input", "가람소재 온도 350")
+        self.w["seal"].invoke()
+        self.assertEqual(self.view._mascot_pose, "blocked")
+        self.assertTrue(mascot.find_withtag("diod"))
+
 
 class Scripted(speak.TkView):
     """진짜 tk 창 위에서 대본 (위젯을 누르는 함수들) 을 차례로 돌리는 시험용 화면."""

@@ -64,7 +64,7 @@ import re
 import time
 import unicodedata
 
-from . import scan
+from . import scan, sprite
 from .render import SAMPLE_HEAD
 
 # ---------------------------------------------------------------- 상수
@@ -767,6 +767,8 @@ class TkView(object):
         self._wrapped = []
         self._shown = None                   # 글 칸에 그린 항목 번호 (묶음)
         self._drawn = None                   # 목록에 그린 연 표시 (묶음)
+        self._mascot_pose = None
+        self._mascot_frame = 0
         self.widgets = {}
 
     @property
@@ -880,6 +882,30 @@ class TkView(object):
                                padx=18, pady=6, highlightthickness=1, highlightbackground=c["hairline"],
                                highlightcolor=c["mist"], takefocus=1, cursor="hand2")
 
+    def _mount_mascot(self, head):
+        """머리 줄 오른쪽에 Diod 픽셀 캔버스를 단다 (Tab 초점에서는 뺀다)."""
+        tk = self._tk
+        c = PALETTE
+        if hasattr(tk, "Canvas"):
+            canvas = tk.Canvas(head, width=sprite.WIDTH * 3, height=sprite.HEIGHT * 3, bg=c["black"],
+                               highlightthickness=1, highlightbackground=c["hairline"],
+                               highlightcolor=c["hairline"], selectbackground=c["amber_dim"],
+                               selectforeground=c["mist"], insertbackground=c["black"], bd=0, takefocus=0)
+            canvas.grid(row=0, column=2, rowspan=2, sticky="ne", padx=(16, 0))
+            self.widgets["mascot"] = canvas
+
+    def _draw_mascot(self, pose, palette=PALETTE):
+        """현재 포즈에 맞춰 Diod 캔버스를 다시 그리고 프레임을 번갈아 바꾼다."""
+        mascot = self.widgets.get("mascot")
+        if mascot is None:
+            return
+        if pose != self._mascot_pose:
+            self._mascot_frame = 0
+            self._mascot_pose = pose
+        else:
+            self._mascot_frame = 1 - self._mascot_frame
+        sprite.draw_tk_canvas(mascot, palette, pose, self._mascot_frame)
+
     def _build(self):
         tk = self._tk
         root = self._root
@@ -911,11 +937,13 @@ class TkView(object):
         # 00 방향 - 맨 위 큰 글자
         head = tk.Frame(root, bg=c["carbon"], padx=16, pady=12)
         head.grid(row=0, column=0, sticky="ew")
+        head.columnconfigure(1, weight=1)
         chip_bg, chip_fg = (c["mist"], c["black"]) if req.direction == "out" else (c["carbon1"], c["mist"])
         self._chip(head, p.chip, chip_bg, chip_fg).grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, 16))
         w["title"] = tk.Label(head, text=p.title, font=self._fonts["title"], bg=c["carbon"], fg=c["mist"], anchor="w")
         w["title"].grid(row=0, column=1, sticky="w")
-        self._label(head, p.subtitle, "small", c["carbon"], c["graphite"]).grid(row=1, column=1, sticky="w")
+        self._label(head, p.subtitle, "small", c["carbon"], c["graphite"], side=96).grid(row=1, column=1, sticky="w")
+        self._mount_mascot(head)
         if p.stats:                                         # 가린 묶음의 수 - 맨 위에 크게
             counts = tk.Frame(head, bg=c["carbon"])
             counts.grid(row=2, column=1, sticky="w", pady=(10, 0))
@@ -1153,6 +1181,7 @@ class TkView(object):
             self._style(w["copy"], snap.copy_enabled, "복사", accent=True)
         w["time"].configure(text="남은 시간 %s" % _mmss(snap.remaining_s))
         w["message"].configure(text=snap.message)
+        self._draw_mascot(sprite.confirm_pose(snap.check_ok, snap.send_enabled, "send" if snap.approved else None))
 
 
 # ---------------------------------------------------------------- 창 띄우기 (E-07)
